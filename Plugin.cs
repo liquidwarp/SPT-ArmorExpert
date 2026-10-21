@@ -8,6 +8,7 @@ public class Plugin : BaseUnityPlugin
 {
     private void Awake()
     {
+        Settings.Init(Config);
         new StaticIconsPatch().Enable();
         new ArmorComponentPatch().Enable();
         new ArmoredEquipmentPatch().Enable();

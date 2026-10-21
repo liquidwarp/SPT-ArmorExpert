@@ -1,3 +1,4 @@
+using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
 using EFT.ActiveHeadphones;
@@ -12,6 +13,15 @@ internal enum EArmorExtraAttributeId
 {
     Deflection, Penetration, BluntThroughput, SoftBluntReduction, EffectiveDurability, SoundReduction,
     SelfNoise, AmbientNoise, Distortion, Tone
+}
+
+internal static class Tooltips
+{
+    public const string Penetration = "Compared with the bullet's penetration on impact, which drops with distance";
+    public const string BluntThroughput = "Percentage of damage applied as blunt if the shot doesn't penetrate";
+    public const string SoftBluntReduction = "Blunt damage reduced by this amount when there is soft armor behind this plate";
+    public const string SoundReduction = "Only applies when no headset is worn. Can depend on attachments.";
+    public const string SelfNoise = "Player sounds: steps, rustle, etc";
 }
 
 internal static class ArmorAttributes
@@ -29,7 +39,7 @@ internal static class ArmorAttributes
         _ => EItemAttributeId.Undefined,
     };
 
-    private static ItemAttribute Create(EArmorExtraAttributeId id, string displayName, Func<string> value,
+    private static ItemAttribute Create(ConfigEntry<bool> setting, EArmorExtraAttributeId id, string displayName, Func<string> value,
         Func<float> @base = null, Func<string> tooltip = null, bool lessIsGood = false)
     {
         var attribute = new ItemAttribute(id)
@@ -37,7 +47,7 @@ internal static class ArmorAttributes
             Name = Names[(int)id],
             DisplayNameFunc = () => displayName,
             StringValue = value,
-            DisplayType = () => EItemAttributeDisplayType.Compact,
+            DisplayType = () => setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special,
             LessIsGood = lessIsGood,
         };
         if (@base != null)
@@ -51,30 +61,31 @@ internal static class ArmorAttributes
     {
         Item item = armor.Item;
 
-        item.Attributes.Add(Create(EArmorExtraAttributeId.Deflection, "Deflection chance",
+        item.Attributes.Add(Create(Settings.Deflection, EArmorExtraAttributeId.Deflection, "Deflection chance",
             () => new Deflection(armor).Summary,
             @base: () => armor.Template.RicochetVals.x,
             tooltip: () => new Deflection(armor).Details));
 
-        item.Attributes.Add(Create(EArmorExtraAttributeId.Penetration, "Penetrated at 50/100%",
+        item.Attributes.Add(Create(Settings.Penetration, EArmorExtraAttributeId.Penetration, "Penetrated at 50/100%",
             () => Penetration.Summary(armor),
-            @base: () => Penetration.IsDestroyed(armor) ? 0f : Penetration.Current(armor).Half));
+            @base: () => Penetration.IsDestroyed(armor) ? 0f : Penetration.Current(armor).Half,
+            tooltip: () => Tooltips.Penetration));
 
-        item.Attributes.Add(Create(EArmorExtraAttributeId.BluntThroughput, "Blunt at pen",
+        item.Attributes.Add(Create(Settings.BluntThroughput, EArmorExtraAttributeId.BluntThroughput, "Blunt at pen",
             () => Blunt.Summary(armor),
             @base: () => armor.BluntThroughput,
-            tooltip: () => "Percentage of damage applied as blunt if the shot doesn't penetrate",
+            tooltip: () => Tooltips.BluntThroughput,
             lessIsGood: true));
 
         if (Blunt.IsRemovablePlate(armor))
         {
-            item.Attributes.Add(Create(EArmorExtraAttributeId.SoftBluntReduction, "Soft blunt reduction",
+            item.Attributes.Add(Create(Settings.SoftBluntReduction, EArmorExtraAttributeId.SoftBluntReduction, "Soft blunt reduction",
                 () => Format.Percent(Blunt.SoftArmorReduction),
                 @base: () => Blunt.SoftArmorReduction,
-                tooltip: () => "Blunt damage reduced by this amount when there is soft armor behind this plate"));
+                tooltip: () => Tooltips.SoftBluntReduction));
         }
 
-        item.Attributes.Add(Create(EArmorExtraAttributeId.EffectiveDurability, "Effective durability",
+        item.Attributes.Add(Create(Settings.EffectiveDurability, EArmorExtraAttributeId.EffectiveDurability, "Effective durability",
             () => Format.WithMax(Durability.EffectiveCurrent(armor), Durability.EffectiveMax(armor)),
             @base: () => Durability.EffectiveMax(armor),
             tooltip: () => Durability.Details(armor)));
@@ -85,7 +96,7 @@ internal static class ArmorAttributes
         if (!Hearing.IsShown(equipment))
             return;
 
-        equipment.Attributes.Add(Create(EArmorExtraAttributeId.SoundReduction, "Sound reduction",
+        equipment.Attributes.Add(Create(Settings.SoundReduction, EArmorExtraAttributeId.SoundReduction, "Sound reduction",
             () => Hearing.Strength(equipment).ToString(),
             @base: () => (float)Hearing.Strength(equipment),
             tooltip: () => Hearing.Details(equipment),
@@ -96,23 +107,23 @@ internal static class ArmorAttributes
     {
         HeadphonesTemplate template = headphones.Template;
 
-        headphones.Attributes.Add(Create(EArmorExtraAttributeId.SelfNoise, "Self noise",
+        headphones.Attributes.Add(Create(Settings.SelfNoise, EArmorExtraAttributeId.SelfNoise, "Self noise",
             () => Format.Decibels(template.ClientPlayerCompressorSendLevel),
             @base: () => template.ClientPlayerCompressorSendLevel,
-            tooltip: () => "Player sounds: steps, rustle, etc",
+            tooltip: () => Tooltips.SelfNoise,
             lessIsGood: true));
 
-        headphones.Attributes.Add(Create(EArmorExtraAttributeId.AmbientNoise, "Ambient noise",
+        headphones.Attributes.Add(Create(Settings.AmbientNoise, EArmorExtraAttributeId.AmbientNoise, "Ambient noise",
             () => Format.Decibels(template.AmbientCompressorSendLevel),
             @base: () => template.AmbientCompressorSendLevel,
             lessIsGood: true));
 
-        headphones.Attributes.Add(Create(EArmorExtraAttributeId.Distortion, "Distortion",
+        headphones.Attributes.Add(Create(Settings.Distortion, EArmorExtraAttributeId.Distortion, "Distortion",
             () => Format.Percent(template.Distortion),
             @base: () => template.Distortion,
             lessIsGood: true));
 
-        headphones.Attributes.Add(Create(EArmorExtraAttributeId.Tone, "Tone",
+        headphones.Attributes.Add(Create(Settings.Tone, EArmorExtraAttributeId.Tone, "Tone",
             () => Tone.Summary(template),
             tooltip: () => Tone.Details(template)));
     }
@@ -217,7 +228,7 @@ internal readonly struct Penetration(float resistance)
         new(ShotSharedMethods.RealResistance(
             armor.Repairable.Durability, armor.Repairable.TemplateDurability, armor.ArmorClass, 0f).RealResistance);
 
-    public int Half => Mathf.CeilToInt(_resistance - Window + HalfOffset);
+    public int Half => Mathf.Max(1, Mathf.CeilToInt(_resistance - Window + HalfOffset));
     public int Full => Mathf.CeilToInt(_resistance + Window);
 
     // Blunt damage share is scaled by clamp(1 - 0.03 * (R - pen), 0.2, 1).
@@ -288,7 +299,7 @@ internal static class Hearing
 
     public static string Details(ArmoredEquipment equipment)
     {
-        var lines = new List<string> { "Only applies when no headset is worn. Can depend on attachments." };
+        var lines = new List<string> { Tooltips.SoundReduction };
         if (equipment is FaceCover)
             lines.Add("Only applies if the helmet doesn't reduce sound.");
 
