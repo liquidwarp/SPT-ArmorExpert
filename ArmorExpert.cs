@@ -28,9 +28,9 @@ internal enum EArmorExtraAttributeId
 
 internal static class Tooltips
 {
-    public const string Penetration = "Compared with the bullet's penetration on impact, which drops with distance";
-    public const string BluntThroughput = "Percentage of damage applied as blunt if the shot doesn't penetrate";
-    public const string SoftBluntReduction = "Blunt damage reduced by this amount when there is soft armor behind this plate";
+    public const string Penetration = "Penetration needed at impact for a 50% or 100% chance to pierce this layer if the shot doesn't deflect. Bullets lose penetration over distance.";
+    public const string BluntThroughput = "Share of a blocked shot's damage that gets through as blunt damage, before any reduction from soft armor.";
+    public const string SoftBluntReduction = "Reduces blunt damage when this plate is in a slot with soft armor backing.";
     public const string SoundReduction = "Only applies when no headset is worn. Can depend on attachments.";
     public const string SelfNoise = "Player sounds: steps, rustle, etc";
 }
@@ -207,11 +207,12 @@ internal static class Tone
 
 internal readonly struct Deflection(Vector3 ricochet)
 {
-    private readonly float _grazingChance = ricochet.x;
-    private readonly float _thresholdChance = ricochet.y;
+    // InverseLerp(90, minAngle, angle) is zero for equal endpoints and one above a threshold greater than 90°.
+    private readonly float _grazingChance = ricochet.z > 90f ? ricochet.y : ricochet.x;
+    private readonly float _thresholdChance = ricochet.z == 90f ? ricochet.x : ricochet.y;
     private readonly float _minAngle = ricochet.z;
 
-    public bool Possible => _grazingChance > 0f && _minAngle < 90f;
+    public bool Possible { get; } = ricochet.x > 0f && ricochet.z < 180f && (ricochet.z <= 90f || ricochet.y > 0f);
 
     public string Summary => Possible
         ? $"{Format.Percent(_thresholdChance)} → {Format.Percent(_grazingChance)} above {Format.Angle(_minAngle)}"
@@ -236,8 +237,9 @@ internal readonly struct Deflection(Vector3 ricochet)
 
 internal readonly struct Penetration(float resistance)
 {
-    private const float Window = 15f; // no chance at R - 15 or less, certain at R + 15 or more
-    private static readonly float HalfOffset = Mathf.Sqrt(50f / 0.4f); // 0.4 * (R - pen - 15)^2 = 50
+    private const int Window = 15;
+    private const float MinBlunt = 0.2f;
+    private const float BluntSlope = 0.03f;
 
     private readonly float _resistance = resistance;
 
@@ -245,15 +247,42 @@ internal readonly struct Penetration(float resistance)
         new(ShotSharedMethods.RealResistance(
             armor.Repairable.Durability, armor.Repairable.TemplateDurability, armor.ArmorClass, 0f).RealResistance);
 
-    public int Half => Mathf.Max(1, Mathf.CeilToInt(_resistance - Window + HalfOffset));
-    public int Full => Mathf.CeilToInt(_resistance + Window);
+    public int Half
+    {
+        get
+        {
+            // The 50% crossing is at R - 3.81966…, so the first whole power is floor(R) - 3 or its successor.
+            // Test the candidate in the game's order of operations to preserve its float rounding at the boundary.
+            int power = Math.Max(0, (int)MathF.Floor(_resistance) - 3);
+            float delta = (_resistance - power) - Window;
+            return delta * delta * 0.4f >= 50f ? power : power + 1;
+        }
+    }
+
+    // The game compares power - 15 against R. Adding 15 in float can round R down across a whole power.
+    public int Full => (int)MathF.Ceiling(_resistance) + Window;
 
     // Blunt damage share is scaled by clamp(1 - 0.03 * (R - pen), 0.2, 1).
-    public int BluntFull => Mathf.CeilToInt(_resistance);
+    public int BluntFull
+    {
+        get
+        {
+            int power = (int)MathF.Floor(_resistance);
+            return BluntFactor(power) >= 1f ? power : power + 1;
+        }
+    }
 
-    // Where the share bottoms out at a fifth, or 1 for low-class armor that never gets there.
-    public int BluntLow => Mathf.Max(1, Mathf.FloorToInt(_resistance - 0.8f / 0.03f));
-    public float BluntLowFactor => Mathf.Clamp(1f - 0.03f * (_resistance - BluntLow), 0.2f, 1f);
+    // Last whole power on the minimum plateau, or zero if even a zero-power hit exceeds it.
+    public int BluntLow
+    {
+        get
+        {
+            int power = Math.Max(0, (int)MathF.Round(_resistance - (1f - MinBlunt) / BluntSlope));
+            return power == 0 || BluntFactor(power) <= MinBlunt ? power : power - 1;
+        }
+    }
+
+    public float BluntFactor(int power) => Math.Clamp(1f - BluntSlope * (_resistance - power), MinBlunt, 1f);
 
     public static bool IsDestroyed(ArmorComponent armor) => armor.Repairable.Durability <= 0f;
 
@@ -280,8 +309,9 @@ internal static class Blunt
             return "None";
         float share = armor.BluntThroughput;
         Penetration current = Penetration.Current(armor);
-        return $"{Format.Percent(share * current.BluntLowFactor, sign: false)}-{Format.Percent(share)} at "
-            + $"{current.BluntLow}-{current.BluntFull}";
+        int low = current.BluntLow;
+        return $"{Format.Percent(share * current.BluntFactor(low), sign: false)}-{Format.Percent(share)} at "
+            + $"{low}-{current.BluntFull}";
     }
 }
 
