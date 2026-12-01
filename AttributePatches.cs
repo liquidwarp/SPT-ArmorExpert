@@ -1,21 +1,32 @@
-using System;
 using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI;
-using SPT.Reflection.Patching;
+using Il2CppInterop.Runtime;
+using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.ArmorExpert;
 
-internal class StaticIconsPatch : ModulePatch
+internal class CompactCharacteristicPanelPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
-        typeof(StaticIcons).GetMethod("GetAttributeIcon", BindingFlags.Public | BindingFlags.Instance);
+        typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance);
 
     [PatchPrefix]
-    private static void PatchPrefix(ref Enum id)
+    private static void PatchPrefix(ItemAttribute itemAttribute)
     {
-        if (id is EArmorExtraAttributeId extraId)
-            id = ArmorAttributes.GetIconId(extraId);
+        // Patching GetAttributeIcon directly would rebox its native Enum parameter.
+        var boxed = itemAttribute?.Id;
+        if (boxed == null || IL2CPP.il2cpp_object_get_class(boxed.Pointer) != Il2CppClassPointerStore<EItemAttributeId>.NativeClassPtr)
+            return;
+
+        var id = boxed.Unbox<EItemAttributeId>();
+        var iconId = ArmorAttributes.GetIconId((EArmorExtraAttributeId)id);
+        if (iconId == EItemAttributeId.Undefined)
+            return;
+
+        var sprites = EFTHardSettings.Instance.StaticIcons.ItemAttributeSprites;
+        if (!sprites.ContainsKey(id) && sprites.TryGetValue(iconId, out var sprite))
+            sprites.Add(id, sprite);
     }
 }
 
@@ -42,10 +53,11 @@ internal class ArmoredEquipmentPatch : ModulePatch
 
 internal class HeadphonesPatch : ModulePatch
 {
+    // Both headset subclasses call Equipment directly. Their native constructor is shared with ArmBand.
     protected override MethodBase GetTargetMethod() =>
-        typeof(Headphones).GetConstructor([typeof(string), typeof(HeadphonesTemplate)]);
+        typeof(Equipment).GetConstructor([typeof(string), typeof(EquipmentTemplate)]);
 
     [PatchPostfix]
-    private static void PatchPostfix(Headphones __instance) =>
-        __instance.AddExtraAttributes();
+    private static void PatchPostfix(Equipment __instance) =>
+        __instance.TryCast<Headphones>()?.AddExtraAttributes();
 }

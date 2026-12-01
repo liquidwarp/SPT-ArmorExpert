@@ -3,6 +3,7 @@ using Comfort.Common;
 using EFT;
 using EFT.ActiveHeadphones;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,8 +12,18 @@ namespace Liquidwarp.ArmorExpert;
 
 internal enum EArmorExtraAttributeId
 {
-    Deflection, Penetration, BluntThroughput, SoftBluntReduction, EffectiveDurability, SoundReduction,
-    SelfNoise, AmbientNoise, Distortion, Tone
+    // Arbitrary values. EFT values are all positive, this avoids future collisons.
+    GunshotCompression = -7610,
+    Deflection = -7609,
+    Penetration = -7608,
+    BluntThroughput = -7607,
+    SoftBluntReduction = -7606,
+    EffectiveDurability = -7605,
+    SoundReduction = -7604,
+    SelfNoise = -7603,
+    AmbientNoise = 7602,
+    Distortion = 7601,
+    Tone = -7600
 }
 
 internal static class Tooltips
@@ -26,8 +37,6 @@ internal static class Tooltips
 
 internal static class ArmorAttributes
 {
-    private static readonly string[] Names = Enum.GetNames(typeof(EArmorExtraAttributeId));
-
     public static EItemAttributeId GetIconId(EArmorExtraAttributeId id) => id switch
     {
         EArmorExtraAttributeId.Deflection => EItemAttributeId.Ricochet,
@@ -35,19 +44,22 @@ internal static class ArmorAttributes
         EArmorExtraAttributeId.BluntThroughput or EArmorExtraAttributeId.SoftBluntReduction => EItemAttributeId.MaxAmmoDamage,
         EArmorExtraAttributeId.EffectiveDurability => EItemAttributeId.ArmorMaterial,
         EArmorExtraAttributeId.SoundReduction or EArmorExtraAttributeId.SelfNoise or EArmorExtraAttributeId.AmbientNoise
-            or EArmorExtraAttributeId.Distortion or EArmorExtraAttributeId.Tone => EItemAttributeId.Loudness,
+            or EArmorExtraAttributeId.GunshotCompression or EArmorExtraAttributeId.Distortion or EArmorExtraAttributeId.Tone
+            => EItemAttributeId.Loudness,
         _ => EItemAttributeId.Undefined,
     };
 
     private static ItemAttribute Create(ConfigEntry<bool> setting, EArmorExtraAttributeId id, string displayName, Func<string> value,
         Func<float> @base = null, Func<string> tooltip = null, bool lessIsGood = false)
     {
-        var attribute = new ItemAttribute(id)
+        var boxedId = Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
+        var attribute = new ItemAttribute(boxedId)
         {
-            Name = Names[(int)id],
-            DisplayNameFunc = () => displayName,
+            Name = Enum.GetName(id),
+            DisplayNameFunc = (Func<string>)(() => displayName),
             StringValue = value,
-            DisplayType = () => setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special,
+            DisplayType = (Func<EItemAttributeDisplayType>)(() =>
+                setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special),
             LessIsGood = lessIsGood,
         };
         if (@base != null)
@@ -62,9 +74,9 @@ internal static class ArmorAttributes
         Item item = armor.Item;
 
         item.Attributes.Add(Create(Settings.Deflection, EArmorExtraAttributeId.Deflection, "Deflection chance",
-            () => new Deflection(armor).Summary,
+            () => new Deflection(armor.Template.RicochetVals).Summary,
             @base: () => armor.Template.RicochetVals.x,
-            tooltip: () => new Deflection(armor).Details));
+            tooltip: () => new Deflection(armor.Template.RicochetVals).Details));
 
         item.Attributes.Add(Create(Settings.Penetration, EArmorExtraAttributeId.Penetration, "Penetrated at 50/100%",
             () => Penetration.Summary(armor),
@@ -116,7 +128,13 @@ internal static class ArmorAttributes
         headphones.Attributes.Add(Create(Settings.AmbientNoise, EArmorExtraAttributeId.AmbientNoise, "Ambient noise",
             () => Format.Decibels(template.AmbientCompressorSendLevel),
             @base: () => template.AmbientCompressorSendLevel,
+            tooltip: () => $"Ambient compressor send. Rain has a separate value of {Format.Decibels(template.PrecipitationVolume)}.",
             lessIsGood: true));
+
+        headphones.Attributes.Add(Create(Settings.GunshotCompression, EArmorExtraAttributeId.GunshotCompression, "Gunshot compression",
+            () => $"{template.GunsCompressorAttack:0.#} / {template.GunsCompressorRelease:0.#} ms",
+            tooltip: () => "Attack / release. Shorter attack turns loud shots down faster. Shorter release restores volume sooner."
+                + $"\nThreshold {Format.Decibels(template.GunsCompressorThreshold)} · Gain {Format.Decibels(template.GunsCompressorGain)}"));
 
         headphones.Attributes.Add(Create(Settings.Distortion, EArmorExtraAttributeId.Distortion, "Distortion",
             () => Format.Percent(template.Distortion),
@@ -187,33 +205,32 @@ internal static class Tone
     }
 }
 
-internal readonly struct Deflection(ArmorComponent armor)
+internal readonly struct Deflection(Vector3 ricochet)
 {
-    private readonly float _grazingChance = armor.Template.RicochetVals.x;
-    private readonly float _thresholdChance = armor.Template.RicochetVals.y;
-    private readonly float _minAngle = armor.Template.RicochetVals.z;
+    private readonly float _grazingChance = ricochet.x;
+    private readonly float _thresholdChance = ricochet.y;
+    private readonly float _minAngle = ricochet.z;
 
     public bool Possible => _grazingChance > 0f && _minAngle < 90f;
 
-    public float Max => Possible ? Mathf.Max(_grazingChance, _thresholdChance) : 0f;
-
     public string Summary => Possible
-        ? $"{Format.Percent(_thresholdChance, sign: false)}-{Format.Percent(_grazingChance)} above {Format.Angle(_minAngle)}"
+        ? $"{Format.Percent(_thresholdChance)} → {Format.Percent(_grazingChance)} above {Format.Angle(_minAngle)}"
         : "None";
 
     // No tooltip when the armor never deflects.
     public string Details => Possible ? $"50% {Reach(0.5f)}, 75% {Reach(0.75f)}" : null;
 
-    // Smallest angle at which the chance reaches `chance`.
+    // The minimum angle is excluded. Chance can rise or fall toward the grazing value.
     private string Reach(float chance)
     {
-        if (chance > Max)
+        if (chance <= Math.Min(_thresholdChance, _grazingChance))
+            return $"above {Format.Angle(_minAngle)}";
+        bool falling = _grazingChance < _thresholdChance;
+        if (falling ? chance >= _thresholdChance : chance > _grazingChance)
             return "never";
-        if (chance <= _thresholdChance)
-            return $"just above {Format.Angle(_minAngle)}";
-        // Inverse of ArmorComponent.Deflects: Lerp(grazing, threshold, InverseLerp(90, minAngle, angle)).
-        float angle = Mathf.Lerp(90f, _minAngle, Mathf.InverseLerp(_grazingChance, _thresholdChance, chance));
-        return $"from {Format.Angle(angle)}";
+        float fraction = (chance - _thresholdChance) / (_grazingChance - _thresholdChance);
+        float angle = _minAngle + fraction * (90f - _minAngle);
+        return falling ? $"above {Format.Angle(_minAngle)} through {Format.Angle(angle)}" : $"from {Format.Angle(angle)}";
     }
 }
 
@@ -255,7 +272,7 @@ internal static class Blunt
     public static float SoftArmorReduction => 1f - Singleton<GlobalConfiguration>.Instance.BluntDamageReduceFromSoftArmorMod;
 
     public static bool IsRemovablePlate(ArmorComponent armor) =>
-        armor.Item is ArmorPlate and not BuiltInInserts;
+        armor.Item.TryCast<ArmorPlate>() is { } plate && plate.TryCast<BuiltInInserts>() == null;
 
     public static string Summary(ArmorComponent armor)
     {
@@ -274,13 +291,14 @@ internal static class Hearing
         IsArmoredHeadGear(equipment) || Strength(equipment) != EDeafStrength.None;
 
     private static bool IsArmoredHeadGear(ArmoredEquipment equipment) =>
-        equipment is Headwear or FaceCover && (equipment.Armor != null || HasArmorSlot(equipment));
+        (equipment.TryCast<Headwear>() != null || equipment.TryCast<FaceCover>() != null)
+        && (equipment.Armor != null || HasArmorSlot(equipment));
 
     private static bool HasArmorSlot(ArmoredEquipment equipment)
     {
         foreach (Slot slot in equipment.Slots)
         {
-            if (slot is ArmorSlot)
+            if (slot.TryCast<ArmorSlot>() != null)
                 return true;
         }
         return false;
@@ -300,7 +318,7 @@ internal static class Hearing
     public static string Details(ArmoredEquipment equipment)
     {
         var lines = new List<string> { Tooltips.SoundReduction };
-        if (equipment is FaceCover)
+        if (equipment.TryCast<FaceCover>() != null)
             lines.Add("Only applies if the helmet doesn't reduce sound.");
 
         List<string> sources = Sources(equipment);

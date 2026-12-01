@@ -16,6 +16,7 @@ internal static class Settings
     public static ConfigEntry<bool> SoundReduction { get; private set; }
     public static ConfigEntry<bool> SelfNoise { get; private set; }
     public static ConfigEntry<bool> AmbientNoise { get; private set; }
+    public static ConfigEntry<bool> GunshotCompression { get; private set; }
     public static ConfigEntry<bool> Distortion { get; private set; }
     public static ConfigEntry<bool> Tone { get; private set; }
 
@@ -33,7 +34,8 @@ internal static class Settings
         SoundReduction = BindStat(config, "Sound reduction", "Sound reduction of helmets and face covers.",
             Tooltips.SoundReduction);
         SelfNoise = BindStat(config, "Self noise", "Headset volume of the player's own sounds.", Tooltips.SelfNoise);
-        AmbientNoise = BindStat(config, "Ambient noise", "Headset ambient sound volume.");
+        AmbientNoise = BindStat(config, "Ambient noise", "Headset ambient compressor send and rain volume.");
+        GunshotCompression = BindStat(config, "Gunshot compression", "Headset gunshot compressor attack and release times.");
         Distortion = BindStat(config, "Distortion", "Headset distortion.");
         Tone = BindStat(config, "Tone", "Headset equalizer profile.");
     }

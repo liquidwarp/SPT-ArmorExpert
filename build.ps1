@@ -1,5 +1,5 @@
 param(
-    [string]$SPTPath = 'D:\SPT\4.1 Fika',
+    [string]$SPTPath = 'D:\SPT\5.0 BE 48982-2ed6fc3-20261129',
 
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
@@ -11,8 +11,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not (Test-Path "$SPTPath\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll")) {
-    throw "SPT not found at '$SPTPath'"
+if (-not (Test-Path -LiteralPath "$SPTPath\BepInEx\interop\Assembly-CSharp.dll")) {
+    throw "SPT 5.0 client interop assemblies not found at '$SPTPath'"
 }
 
 $buildArgs = @(

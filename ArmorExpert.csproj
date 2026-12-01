@@ -1,33 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>netstandard2.1</TargetFramework>
+        <TargetFramework>net10.0</TargetFramework>
         <LangVersion>latest</LangVersion>
+        <InteropPath>$(SPTPath)\BepInEx\interop</InteropPath>
         <ModDir>BepInEx\plugins</ModDir>
     </PropertyGroup>
 
     <ItemGroup>
-        <Reference Include="Assembly-CSharp">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll</HintPath>
-        </Reference>
-        <Reference Include="BepInEx">
-            <HintPath>$(SPTPath)\BepInEx\core\BepInEx.dll</HintPath>
-        </Reference>
-        <Reference Include="Comfort">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
-        </Reference>
-        <Reference Include="ItemComponent.Types">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\ItemComponent.Types.dll</HintPath>
-        </Reference>
-        <Reference Include="spt-reflection">
-            <HintPath>$(SPTPath)\BepInEx\plugins\spt\spt-reflection.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\UnityEngine.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.CoreModule">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
-        </Reference>
+        <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.Core.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\core\Il2CppInterop.Runtime.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\plugins\sptushonka\SPTushonka.Reflection.dll" Private="false" />
+        <Reference Include="$(InteropPath)\Assembly-CSharp.dll" Private="false" />
+        <Reference Include="$(InteropPath)\Comfort.dll" Private="false" />
+        <Reference Include="$(InteropPath)\Il2Cppmscorlib.dll" Private="false" />
+        <Reference Include="$(InteropPath)\Sirenix.Serialization.dll" Private="false" />
+        <Reference Include="$(InteropPath)\UnityEngine.CoreModule.dll" Private="false" />
+        <Reference Include="$(InteropPath)\ItemComponent.Types.dll" Private="false" />
+        <Reference Include="$(InteropPath)\UnityEngine.UI.dll" Private="false" />
     </ItemGroup>
 
     <Target Name="RequireSPTPath" BeforeTargets="ResolveAssemblyReferences">
