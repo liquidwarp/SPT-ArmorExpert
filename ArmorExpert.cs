@@ -79,12 +79,12 @@ internal static class ArmorAttributes
             tooltip: () => new Deflection(armor.Template.RicochetVals).Details));
 
         item.Attributes.Add(Create(Settings.Penetration, EArmorExtraAttributeId.Penetration, "Penetrated at 50/100%",
-            () => Penetration.Summary(armor),
-            @base: () => Penetration.IsDestroyed(armor) ? 0f : Penetration.Current(armor).Half,
+            () => Penetration.Current(armor).Summary,
+            @base: () => Penetration.Current(armor).Half,
             tooltip: () => Tooltips.Penetration));
 
         item.Attributes.Add(Create(Settings.BluntThroughput, EArmorExtraAttributeId.BluntThroughput, "Blunt at pen",
-            () => Blunt.Summary(armor),
+            () => Penetration.Current(armor).BluntSummary(armor.BluntThroughput),
             @base: () => armor.BluntThroughput,
             tooltip: () => Tooltips.BluntThroughput,
             lessIsGood: true));
@@ -153,11 +153,12 @@ internal static class Tone
     private const float CutThreshold = -2f; // dB
     private const float MinGain = 1e-5f; // -100 dB
 
-    private static EQBand[] Bands(HeadphonesTemplate template) =>
-        [template.GetEQBand1(), template.GetEQBand2(), template.GetEQBand3()];
-
-    // The mixer's EQ gains are linear multipliers.
-    private static float Decibels(EQBand band) => 20f * Mathf.Log10(Mathf.Max(band.Gain, MinGain));
+    private static (float Frequency, float Decibels)[] Bands(HeadphonesTemplate template)
+    {
+        // The mixer's EQ gains are linear multipliers.
+        static (float, float) Read(EQBand band) => (band.Frequency, 20f * Mathf.Log10(Mathf.Max(band.Gain, MinGain)));
+        return [Read(template.GetEQBand1()), Read(template.GetEQBand2()), Read(template.GetEQBand3())];
+    }
 
     private static string Range(float frequency) => frequency switch
     {
@@ -168,15 +169,15 @@ internal static class Tone
     };
 
     // Named after the strongest cut if any, else the strongest boost.
-    public static string Summary(HeadphonesTemplate template)
+    public static string Summary(HeadphonesTemplate template) => DescribeBands(Bands(template));
+
+    internal static string DescribeBands(ReadOnlySpan<(float Frequency, float Decibels)> bands)
     {
-        EQBand[] bands = Bands(template);
         float lowest = float.MaxValue, highest = float.MinValue;
-        foreach (EQBand band in bands)
+        foreach (var band in bands)
         {
-            float decibels = Decibels(band);
-            lowest = Mathf.Min(lowest, decibels);
-            highest = Mathf.Max(highest, decibels);
+            lowest = Math.Min(lowest, band.Decibels);
+            highest = Math.Max(highest, band.Decibels);
         }
 
         bool cut = lowest <= CutThreshold;
@@ -185,10 +186,10 @@ internal static class Tone
             return "Flat";
 
         var ranges = new List<string>();
-        foreach (EQBand band in bands)
+        foreach (var band in bands)
         {
             string range = Range(band.Frequency);
-            if (Mathf.Abs(Decibels(band) - peak) < 0.05f && !ranges.Contains(range))
+            if (Math.Abs(band.Decibels - peak) < 0.05f && !ranges.Contains(range))
                 ranges.Add(range);
         }
 
@@ -199,20 +200,22 @@ internal static class Tone
     public static string Details(HeadphonesTemplate template)
     {
         var lines = new List<string> { $"Bass cut below {Format.Frequency(template.HighpassFreq)}" };
-        foreach (EQBand band in Bands(template))
-            lines.Add($"{Format.Frequency(band.Frequency)}: {Decibels(band):+0.0;-0.0;0.0} dB");
+        foreach (var band in Bands(template))
+            lines.Add($"{Format.Frequency(band.Frequency)}: {band.Decibels:+0.0;-0.0;0.0} dB");
         return string.Join("\n", lines);
     }
 }
 
-internal readonly struct Deflection(Vector3 ricochet)
+internal readonly struct Deflection(float grazing, float threshold, float minAngle)
 {
-    // InverseLerp(90, minAngle, angle) is zero for equal endpoints and one above a threshold greater than 90°.
-    private readonly float _grazingChance = ricochet.z > 90f ? ricochet.y : ricochet.x;
-    private readonly float _thresholdChance = ricochet.z == 90f ? ricochet.x : ricochet.y;
-    private readonly float _minAngle = ricochet.z;
+    public Deflection(Vector3 ricochet) : this(ricochet.x, ricochet.y, ricochet.z) { }
 
-    public bool Possible { get; } = ricochet.x > 0f && ricochet.z < 180f && (ricochet.z <= 90f || ricochet.y > 0f);
+    // InverseLerp(90, minAngle, angle) is zero for equal endpoints and one above a threshold greater than 90°.
+    private readonly float _grazingChance = minAngle > 90f ? threshold : grazing;
+    private readonly float _thresholdChance = minAngle == 90f ? grazing : threshold;
+    private readonly float _minAngle = minAngle;
+
+    public bool Possible { get; } = grazing > 0f && minAngle < 180f && (minAngle <= 90f || threshold > 0f);
 
     public string Summary => Possible
         ? $"{Format.Percent(_thresholdChance)} → {Format.Percent(_grazingChance)} above {Format.Angle(_minAngle)}"
@@ -242,10 +245,16 @@ internal readonly struct Penetration(float resistance)
     private const float BluntSlope = 0.03f;
 
     private readonly float _resistance = resistance;
+    // A default value represents destroyed armor. An intact layer can also have zero resistance.
+    private readonly bool _intact = true;
 
-    public static Penetration Current(ArmorComponent armor) =>
-        new(ShotSharedMethods.RealResistance(
-            armor.Repairable.Durability, armor.Repairable.TemplateDurability, armor.ArmorClass, 0f).RealResistance);
+    public static Penetration Current(ArmorComponent armor)
+    {
+        var repairable = armor.Repairable;
+        float durability = repairable.Durability;
+        return durability <= 0f ? default : new(ShotSharedMethods.RealResistance(
+            durability, repairable.TemplateDurability, armor.ArmorClass, 0f).RealResistance);
+    }
 
     public int Half
     {
@@ -260,7 +269,7 @@ internal readonly struct Penetration(float resistance)
     }
 
     // The game compares power - 15 against R. Adding 15 in float can round R down across a whole power.
-    public int Full => (int)MathF.Ceiling(_resistance) + Window;
+    public int Full => _intact ? (int)MathF.Ceiling(_resistance) + Window : 0;
 
     // Blunt damage share is scaled by clamp(1 - 0.03 * (R - pen), 0.2, 1).
     public int BluntFull
@@ -284,15 +293,14 @@ internal readonly struct Penetration(float resistance)
 
     public float BluntFactor(int power) => Math.Clamp(1f - BluntSlope * (_resistance - power), MinBlunt, 1f);
 
-    public static bool IsDestroyed(ArmorComponent armor) => armor.Repairable.Durability <= 0f;
+    public string Summary => _intact ? $"{Half} / {Full}" : "0 / 0";
 
-    // At current durability.
-    public static string Summary(ArmorComponent armor)
+    public string BluntSummary(float share)
     {
-        if (IsDestroyed(armor))
-            return "0 / 0";
-        Penetration current = Current(armor);
-        return $"{current.Half} / {current.Full}";
+        if (!_intact)
+            return "None";
+        int low = BluntLow;
+        return $"{Format.Percent(share * BluntFactor(low), sign: false)}-{Format.Percent(share)} at {low}-{BluntFull}";
     }
 }
 
@@ -302,17 +310,6 @@ internal static class Blunt
 
     public static bool IsRemovablePlate(ArmorComponent armor) =>
         armor.Item.TryCast<ArmorPlate>() is { } plate && plate.TryCast<BuiltInInserts>() == null;
-
-    public static string Summary(ArmorComponent armor)
-    {
-        if (Penetration.IsDestroyed(armor))
-            return "None";
-        float share = armor.BluntThroughput;
-        Penetration current = Penetration.Current(armor);
-        int low = current.BluntLow;
-        return $"{Format.Percent(share * current.BluntFactor(low), sign: false)}-{Format.Percent(share)} at "
-            + $"{low}-{current.BluntFull}";
-    }
 }
 
 internal static class Hearing
@@ -384,10 +381,12 @@ internal static class Durability
         Singleton<GlobalConfiguration>.Instance.ArmorMaterials[armor.Template.ArmorMaterial];
 
     public static float EffectiveCurrent(ArmorComponent armor) =>
-        armor.Repairable.Durability / Material(armor).Destructibility;
+        Effective(armor.Repairable.Durability, Material(armor).Destructibility);
 
     public static float EffectiveMax(ArmorComponent armor) =>
-        armor.Repairable.MaxDurability / Material(armor).Destructibility;
+        Effective(armor.Repairable.MaxDurability, Material(armor).Destructibility);
+
+    internal static float Effective(float durability, float destructibility) => durability / destructibility;
 
     public static string Details(ArmorComponent armor) =>
         $"Repair degradation: {Range(armor.Repairable.RepairDegradation)}"

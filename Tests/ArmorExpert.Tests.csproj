@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <IsTestProject>true</IsTestProject>
+        <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+        <IsPackable>false</IsPackable>
+        <GenerateDependencyFile>true</GenerateDependencyFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\ArmorExpert.csproj" />
+        <RuntimeHostConfigurationOption Include="SPTPath" Value="$(SPTPath)" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+        <PackageReference Include="NUnit" Version="4.3.2" />
+        <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    </ItemGroup>
+</Project>
