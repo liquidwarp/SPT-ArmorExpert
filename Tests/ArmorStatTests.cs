@@ -65,11 +65,13 @@ public sealed class ArmorStatTests
         Assert.That(new Penetration(10f).BluntSummary(0.25f), Is.EqualTo("17.5-25% at 0-10"));
     }
 
-    [TestCase(1f, 0f, 30f, "0% → 100% above 30°", "50% from 60°, 75% from 75°")]
-    [TestCase(0.25f, 0.75f, 30f, "75% → 25% above 30°", "50% above 30° through 60°, 75% never")]
-    [TestCase(0.5f, 0.5f, 30f, "50% → 50% above 30°", "50% above 30°, 75% never")]
-    [TestCase(0.75f, 0f, 90f, "75% → 75% above 90°", "50% above 90°, 75% above 90°")]
-    [TestCase(1f, 0.5f, 100f, "50% → 50% above 100°", "50% above 100°, 75% never")]
+    [TestCase(1f, 0f, 30f, "0% → 100% above 30°",
+        "Shots can deflect above 30° from head-on.\nAs the hit approaches a graze (90°), the chance rises from 0% to 100%.")]
+    [TestCase(0.25f, 0.75f, 30f, "75% → 25% above 30°",
+        "Shots can deflect above 30° from head-on.\nAs the hit approaches a graze (90°), the chance falls from 75% to 25%.")]
+    [TestCase(0.5f, 0.5f, 30f, "50% → 50% above 30°", "Shots more than 30° from head-on have a 50% chance to deflect.")]
+    [TestCase(0.75f, 0f, 90f, "75% → 75% above 90°", "Shots more than 90° from head-on have a 75% chance to deflect.")]
+    [TestCase(1f, 0.5f, 100f, "50% → 50% above 100°", "Shots more than 100° from head-on have a 50% chance to deflect.")]
     [TestCase(0f, 1f, 30f, "None", null)]
     [TestCase(1f, 0f, 91f, "None", null)]
     [TestCase(1f, 1f, 180f, "None", null)]

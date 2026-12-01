@@ -97,8 +97,6 @@ public sealed class GameCalculationTests
         }
     }
 
-    // These templates have exact whole-degree crossings. Sample forward through the
-    // game's angle gate and interpolation to check the inverse ranges shown in the tooltip.
     [TestCase(1f, 0f, 30)]
     [TestCase(0.25f, 0.75f, 30)]
     [TestCase(0.75f, 0f, 90)]
@@ -106,32 +104,26 @@ public sealed class GameCalculationTests
     [TestCase(0f, 1f, 30)]
     [TestCase(1f, 0f, 91)]
     [TestCase(1f, 1f, 180)]
-    public void DeflectionTooltipMatchesAnglesThatReachEachChance(float x, float y, int minAngle)
+    public void DeflectionReadoutMatchesGameChancesJustAboveThresholdAndAtFullGraze(float x, float y, int minAngle)
     {
         VerifyBlock("ArmorComponent.Deflects angle gate and interpolation", 0x105E4FE, 0x105E5C8,
             "61B3FCB4A8C7B7C671B166100FFDCBC3C450228BF6DA9B58CDB2C0E8FA45A97F");
         VerifyBlock("ArmorComponent.Deflects random roll comparison", 0x105E5F6, 0x105E611,
             "17772A9C2B87F7DFFD7098795153DD851281D629AF7B24E719E3B8C9CB1401A3");
         float grazing = FloatOperand(0x105E58B), upper = FloatOperand(0x105E596);
-        float Chance(int angle)
+        float Chance(float angle)
         {
             if (x <= 0f || angle <= minAngle) return 0f;
             float t = minAngle == grazing ? 0f : Math.Clamp((angle - grazing) / (minAngle - grazing), 0f, upper);
             return (y - x) * t + x;
         }
 
-        var angles = Enumerable.Range(0, 181);
-        string Reach(float chance)
-        {
-            int[] reached = angles.Where(angle => Chance(angle) >= chance).ToArray();
-            if (reached.Length == 0) return "never";
-            if (reached[0] > minAngle + 1) return $"from {reached[0]}°";
-            return reached[^1] == 180 ? $"above {minAngle}°" : $"above {minAngle}° through {reached[^1]}°";
-        }
-
         var stat = new Deflection(x, y, minAngle);
-        bool possible = angles.Any(angle => Chance(angle) > 0f);
+        bool possible = Enumerable.Range(0, 181).Any(angle => Chance(angle) > 0f);
         Assert.That(stat.Possible, Is.EqualTo(possible));
-        Assert.That(stat.Details, Is.EqualTo(possible ? $"50% {Reach(0.5f)}, 75% {Reach(0.75f)}" : null));
+        float start = Chance(MathF.BitIncrement(minAngle));
+        float end = Chance(180f); // The game's interpolation clamps past grazing.
+        Assert.That(stat.Summary, Is.EqualTo(possible
+            ? $"{Format.Percent(start)} → {Format.Percent(end)} above {minAngle}°" : "None"));
     }
 }

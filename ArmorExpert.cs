@@ -221,20 +221,19 @@ internal readonly struct Deflection(float grazing, float threshold, float minAng
         ? $"{Format.Percent(_thresholdChance)} → {Format.Percent(_grazingChance)} above {Format.Angle(_minAngle)}"
         : "None";
 
-    // No tooltip when the armor never deflects.
-    public string Details => Possible ? $"50% {Reach(0.5f)}, 75% {Reach(0.75f)}" : null;
-
-    // The minimum angle is excluded. Chance can rise or fall toward the grazing value.
-    private string Reach(float chance)
+    public string Details
     {
-        if (chance <= Math.Min(_thresholdChance, _grazingChance))
-            return $"above {Format.Angle(_minAngle)}";
-        bool falling = _grazingChance < _thresholdChance;
-        if (falling ? chance >= _thresholdChance : chance > _grazingChance)
-            return "never";
-        float fraction = (chance - _thresholdChance) / (_grazingChance - _thresholdChance);
-        float angle = _minAngle + fraction * (90f - _minAngle);
-        return falling ? $"above {Format.Angle(_minAngle)} through {Format.Angle(angle)}" : $"from {Format.Angle(angle)}";
+        get
+        {
+            if (!Possible)
+                return null;
+            if (_thresholdChance == _grazingChance)
+                return $"Shots more than {Format.Angle(_minAngle)} from head-on have a {Format.Percent(_grazingChance)} chance to deflect.";
+
+            string trend = _grazingChance > _thresholdChance ? "rises" : "falls";
+            return $"Shots can deflect above {Format.Angle(_minAngle)} from head-on.\n"
+                + $"As the hit approaches a graze (90°), the chance {trend} from {Format.Percent(_thresholdChance)} to {Format.Percent(_grazingChance)}.";
+        }
     }
 }
 
