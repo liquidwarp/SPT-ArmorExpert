@@ -11,6 +11,7 @@ public class Plugin : BasePlugin
     {
         Settings.Init(Config);
         new CompactCharacteristicPanelPatch().Enable();
+        new BuiltInInsertTooltipPatch().Enable();
         new ArmorComponentPatch().Enable();
         new ArmoredEquipmentPatch().Enable();
         new HeadphonesPatch().Enable();

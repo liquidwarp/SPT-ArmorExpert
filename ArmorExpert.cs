@@ -6,6 +6,7 @@ using EFT.InventoryLogic;
 using Il2CppInterop.Runtime;
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace Liquidwarp.ArmorExpert;
@@ -33,6 +34,25 @@ internal static class Tooltips
     public const string SoftBluntReduction = "Reduces blunt damage when this plate is in a slot with soft armor backing.";
     public const string SoundReduction = "Only applies when no headset is worn. Can depend on attachments.";
     public const string SelfNoise = "Player sounds: steps, rustle, etc";
+
+    internal static string AppendInsertStats(string tooltip, string durability, string deflection, string penetration, string blunt)
+    {
+        if (durability == null && deflection == null && penetration == null && blunt == null)
+            return tooltip;
+
+        var text = new StringBuilder(tooltip).AppendLine();
+        Append("Effective durability", durability);
+        Append("Deflection chance", deflection);
+        Append("Chance to pierce", penetration);
+        Append("Blunt damage on block", blunt);
+        return text.ToString();
+
+        void Append(string label, string value)
+        {
+            if (value != null)
+                text.AppendLine().Append("<b>").Append(label).Append("</b>  ").Append(value);
+        }
+    }
 }
 
 internal static class ArmorAttributes
@@ -227,12 +247,11 @@ internal readonly struct Deflection(float grazing, float threshold, float minAng
         {
             if (!Possible)
                 return null;
+            string angle = Format.Angle(_minAngle);
             if (_thresholdChance == _grazingChance)
-                return $"Shots more than {Format.Angle(_minAngle)} from head-on have a {Format.Percent(_grazingChance)} chance to deflect.";
+                return $"{Format.Percent(_grazingChance)} above {angle} from head-on";
 
-            string trend = _grazingChance > _thresholdChance ? "rises" : "falls";
-            return $"Shots can deflect above {Format.Angle(_minAngle)} from head-on.\n"
-                + $"As the hit approaches a graze (90°), the chance {trend} from {Format.Percent(_thresholdChance)} to {Format.Percent(_grazingChance)}.";
+            return $"~{Format.Percent(_thresholdChance)} at {angle} → {Format.Percent(_grazingChance)} at 90°+ (graze)";
         }
     }
 }
@@ -294,12 +313,17 @@ internal readonly struct Penetration(float resistance)
 
     public string Summary => _intact ? $"{Half} / {Full}" : "0 / 0";
 
-    public string BluntSummary(float share)
+    public string Details => $"50% at {Half} pen → 100% at {Full} pen";
+
+    public string BluntSummary(float share, bool showEndpoints = false)
     {
         if (!_intact)
             return "None";
         int low = BluntLow;
-        return $"{Format.Percent(share * BluntFactor(low), sign: false)}-{Format.Percent(share)} at {low}-{BluntFull}";
+        string lowShare = Format.Percent(share * BluntFactor(low), sign: showEndpoints);
+        return showEndpoints
+            ? $"{lowShare} at {low} pen → {Format.Percent(share)} at {BluntFull} pen"
+            : $"{lowShare}-{Format.Percent(share)} at {low}-{BluntFull}";
     }
 }
 

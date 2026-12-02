@@ -28,15 +28,17 @@ public sealed class ClientCompatibilityTests
         return null;
     }
 
-    [TestCase("CompactCharacteristicPanelPatch", "EFT.UI.CompactCharacteristicPanel", "Show",
+    [TestCase("CompactCharacteristicPanelPatch", typeof(void), "EFT.UI.CompactCharacteristicPanel", "Show",
         "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
-    [TestCase("ArmorComponentPatch", "EFT.InventoryLogic.ArmorComponent", ".ctor",
+    [TestCase("BuiltInInsertTooltipPatch", typeof(string), "EFT.InventoryLogic.ArmorPlatesFormatter", "FormatArmorPlateTooltip",
+        "EFT.InventoryLogic.ArmorPlate", "ArmorSlot", "System.String")]
+    [TestCase("ArmorComponentPatch", typeof(void), "EFT.InventoryLogic.ArmorComponent", ".ctor",
         "EFT.InventoryLogic.Item", "EFT.InventoryLogic.IArmorComponentTemplate", "EFT.InventoryLogic.RepairableComponent", "EFT.InventoryLogic.BuffComponent")]
-    [TestCase("ArmoredEquipmentPatch", "EFT.InventoryLogic.ArmoredEquipment", ".ctor",
+    [TestCase("ArmoredEquipmentPatch", typeof(void), "EFT.InventoryLogic.ArmoredEquipment", ".ctor",
         "System.String", "EFT.InventoryLogic.ArmoredEquipmentTemplate")]
-    [TestCase("HeadphonesPatch", "EFT.InventoryLogic.Equipment", ".ctor",
+    [TestCase("HeadphonesPatch", typeof(void), "EFT.InventoryLogic.Equipment", ".ctor",
         "System.String", "EFT.InventoryLogic.EquipmentTemplate")]
-    public void PatchResolvesInstalledSignature(string patchName, string declaringType, string methodName, params string[] parameters)
+    public void PatchResolvesInstalledSignature(string patchName, Type returnType, string declaringType, string methodName, params string[] parameters)
     {
         Type patch = PluginAssembly.GetType($"Liquidwarp.ArmorExpert.{patchName}", throwOnError: true);
         // GetTargetMethod only inspects types. Skip the base constructor, which initializes Harmony.
@@ -48,7 +50,7 @@ public sealed class ClientCompatibilityTests
         Assert.That(target.Name, Is.EqualTo(methodName));
         Assert.That(target.GetParameters().Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
         if (target is MethodInfo method)
-            Assert.That(method.ReturnType, Is.EqualTo(typeof(void)));
+            Assert.That(method.ReturnType, Is.EqualTo(returnType));
 
         // Harmony binds ordinary prefix/postfix arguments by name.
         foreach (var hook in patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))

@@ -53,6 +53,23 @@ public sealed class ArmorStatTests
     }
 
     [Test]
+    public void BuiltInInsertStatsFollowTheOriginalTooltipAfterOneBlankLine()
+    {
+        const string original = "<sprite name=\"armor_classes_2\"> <b>CHEST:</b> Aramid insert - 40/40\n\nBuilt-in armor components cannot be changed";
+        string newline = Environment.NewLine;
+        var pen = new Penetration(20.118f);
+        string blunt = pen.BluntSummary(0.35f, showEndpoints: true);
+        Assert.That(Tooltips.AppendInsertStats(original, "213", "None", pen.Details, blunt),
+            Is.EqualTo(original + newline + newline + "<b>Effective durability</b>  213"
+                + newline + "<b>Deflection chance</b>  None"
+                + newline + "<b>Chance to pierce</b>  50% at 17 pen → 100% at 36 pen"
+                + newline + "<b>Blunt damage on block</b>  13.9% at 0 pen → 35% at 21 pen"));
+        Assert.That(Tooltips.AppendInsertStats(original, null, null, null, blunt),
+            Is.EqualTo(original + newline + newline + "<b>Blunt damage on block</b>  " + blunt));
+        Assert.That(Tooltips.AppendInsertStats(original, null, null, null, null), Is.SameAs(original));
+    }
+
+    [Test]
     public void DestroyedLayerAndIntactZeroResistanceHaveDifferentReadouts()
     {
         Penetration destroyed = default;
@@ -66,12 +83,13 @@ public sealed class ArmorStatTests
     }
 
     [TestCase(1f, 0f, 30f, "0% → 100% above 30°",
-        "Shots can deflect above 30° from head-on.\nAs the hit approaches a graze (90°), the chance rises from 0% to 100%.")]
+        "~0% at 30° → 100% at 90°+ (graze)")]
     [TestCase(0.25f, 0.75f, 30f, "75% → 25% above 30°",
-        "Shots can deflect above 30° from head-on.\nAs the hit approaches a graze (90°), the chance falls from 75% to 25%.")]
-    [TestCase(0.5f, 0.5f, 30f, "50% → 50% above 30°", "Shots more than 30° from head-on have a 50% chance to deflect.")]
-    [TestCase(0.75f, 0f, 90f, "75% → 75% above 90°", "Shots more than 90° from head-on have a 75% chance to deflect.")]
-    [TestCase(1f, 0.5f, 100f, "50% → 50% above 100°", "Shots more than 100° from head-on have a 50% chance to deflect.")]
+        "~75% at 30° → 25% at 90°+ (graze)")]
+    [TestCase(0.4f, 0.9f, 70f, "90% → 40% above 70°", "~90% at 70° → 40% at 90°+ (graze)")]
+    [TestCase(0.5f, 0.5f, 30f, "50% → 50% above 30°", "50% above 30° from head-on")]
+    [TestCase(0.75f, 0f, 90f, "75% → 75% above 90°", "75% above 90° from head-on")]
+    [TestCase(1f, 0.5f, 100f, "50% → 50% above 100°", "50% above 100° from head-on")]
     [TestCase(0f, 1f, 30f, "None", null)]
     [TestCase(1f, 0f, 91f, "None", null)]
     [TestCase(1f, 1f, 180f, "None", null)]

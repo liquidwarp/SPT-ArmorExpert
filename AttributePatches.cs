@@ -30,6 +30,30 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
     }
 }
 
+internal class BuiltInInsertTooltipPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(ArmorPlatesFormatter).GetMethod(nameof(ArmorPlatesFormatter.FormatArmorPlateTooltip),
+            [typeof(ArmorPlate), typeof(ArmorSlot), typeof(string)]);
+
+    [PatchPostfix]
+    private static void PatchPostfix(ArmorPlate armorPlate, ArmorSlot armorSlot, ref string __result)
+    {
+        if (!armorSlot.Locked || armorPlate.TryCast<BuiltInInserts>() == null)
+            return;
+
+        var armor = armorPlate.Armor;
+        bool showPen = Settings.Penetration.Value;
+        bool showBlunt = Settings.BluntThroughput.Value;
+        var pen = showPen || showBlunt ? Penetration.Current(armor) : default;
+        __result = Tooltips.AppendInsertStats(__result,
+            Settings.EffectiveDurability.Value ? Format.WithMax(Durability.EffectiveCurrent(armor), Durability.EffectiveMax(armor)) : null,
+            Settings.Deflection.Value ? new Deflection(armor.Template.RicochetVals).Details ?? "None" : null,
+            showPen ? pen.Details : null,
+            showBlunt ? pen.BluntSummary(armor.BluntThroughput, showEndpoints: true) : null);
+    }
+}
+
 internal class ArmorComponentPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
