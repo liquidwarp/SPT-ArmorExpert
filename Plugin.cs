@@ -1,5 +1,6 @@
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
+using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.ArmorExpert;
 
@@ -10,10 +11,6 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         Settings.Init(Config);
-        new CompactCharacteristicPanelPatch().Enable();
-        new BuiltInInsertTooltipPatch().Enable();
-        new ArmorComponentPatch().Enable();
-        new ArmoredEquipmentPatch().Enable();
-        new HeadphonesPatch().Enable();
+        new PatchManager(this, autoPatch: true).EnablePatches();
     }
 }

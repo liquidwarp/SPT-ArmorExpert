@@ -1,0 +1,24 @@
+# Harmony patch inventory
+
+ArmorExpert patches **5 EFT client targets** on SPT 5.0 BE `0208cf7` (EFT 48982). On load, SPT’s `PatchManager.EnablePatches()` discovers all five `ModulePatch` classes. [Client registration](../Plugin.cs)
+
+## Armor inspection and insert tooltips
+
+The armor component supplies the item’s inspection attributes. Locked built-in inserts also expose their stats in EFT’s plate tooltip. [Attribute definitions and calculations](../ArmorExpert.cs)
+
+| Patch | Target | Hook | Feature |
+| --- | --- | --- | --- |
+| `ArmorComponentPatch` | `ArmorComponent(Item, IArmorComponentTemplate, RepairableComponent, BuffComponent)` | Constructor postfix | Adds deflection, penetration thresholds, blunt throughput and effective durability to the owning item. Removable plates also receive a soft-armor blunt reduction attribute. [Source](../AttributePatches.cs) |
+| `BuiltInInsertTooltipPatch` | `ArmorPlatesFormatter.FormatArmorPlateTooltip(ArmorPlate, ArmorSlot, string)` | Postfix | Appends the enabled armor stats to EFT’s tooltip when the slot is locked and the plate is a native `BuiltInInserts` instance. [Source](../AttributePatches.cs) |
+| `CompactCharacteristicPanelPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Maps a recognized custom attribute ID to an existing EFT sprite before the panel looks it up. Checking the boxed enum here avoids reboxing it in an icon-getter detour. [Source](../AttributePatches.cs) |
+
+## Headgear and headsets
+
+| Patch | Target | Hook | Feature |
+| --- | --- | --- | --- |
+| `ArmoredEquipmentPatch` | `ArmoredEquipment(string, ArmoredEquipmentTemplate)` | Constructor postfix | Adds the sound-reduction readout to eligible headgear. [Patch](../AttributePatches.cs) · [Eligibility and readout](../ArmorExpert.cs) |
+| `HeadphonesPatch` | `Equipment(string, EquipmentTemplate)` | Constructor postfix | Both headset subclasses call this base constructor. A native `TryCast<Headphones>()` limits the self-noise, ambient noise, gunshot compression, distortion and tone readouts to headsets. [Patch](../AttributePatches.cs) · [Headset attributes](../ArmorExpert.cs) |
+
+## Verification
+
+Run `./build.ps1 -Test` from the checkout root. The binding tests resolve all five targets against the installed interop DLL and check their signatures and named hook arguments. Separate tests check the armor calculations against the installed native game code. [Build script](../build.ps1) · [Binding tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)
