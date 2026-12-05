@@ -4,7 +4,7 @@
         <Authors>Liquidwarp</Authors>
         <ModName>ArmorExpert</ModName>
         <ModGuidPrefix>net.liquidwarp</ModGuidPrefix>
-        <Version>3.1.0</Version>
+        <Version>4.0.0</Version>
         <ClientSPTVersion>5.0.0</ClientSPTVersion>
         <Product>$(ModName)</Product>
         <RootNamespace>$(Authors).$(MSBuildProjectName)</RootNamespace>
