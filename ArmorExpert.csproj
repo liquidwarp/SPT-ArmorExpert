@@ -20,6 +20,7 @@
         <Reference Include="$(InteropPath)\Sirenix.Serialization.dll" Private="false" />
         <Reference Include="$(InteropPath)\UnityEngine.CoreModule.dll" Private="false" />
         <Reference Include="$(InteropPath)\ItemComponent.Types.dll" Private="false" />
+        <Reference Include="$(InteropPath)\PlayerEnums.dll" Private="false" />
         <Reference Include="$(InteropPath)\UnityEngine.UI.dll" Private="false" />
     </ItemGroup>
 

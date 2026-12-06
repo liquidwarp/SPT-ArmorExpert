@@ -35,6 +35,26 @@ internal static class Tooltips
     public const string SoundReduction = "Only applies when no headset is worn. Can depend on attachments.";
     public const string SelfNoise = "Player sounds: steps, rustle, etc";
 
+    internal static string AddStomachNote(string tooltip, IEnumerable<EBodyPartColliderType> colliders)
+    {
+        bool stomach = false, otherZone = false;
+        foreach (var collider in colliders)
+        {
+            if (collider == EBodyPartColliderType.RibcageLow)
+                stomach = true;
+            else if (collider != EBodyPartColliderType.None)
+                otherZone = true;
+
+            if (stomach && otherZone)
+            {
+                // EFT can add a lock or error message after the durability line.
+                int end = tooltip.AsSpan().IndexOfAny('\r', '\n');
+                return tooltip.Insert(end < 0 ? tooltip.Length : end, Environment.NewLine + "Also covers stomach");
+            }
+        }
+        return tooltip;
+    }
+
     internal static string AppendInsertStats(string tooltip, string durability, string deflection, string penetration, string blunt)
     {
         if (durability == null && deflection == null && penetration == null && blunt == null)

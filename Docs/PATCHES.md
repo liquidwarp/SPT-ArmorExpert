@@ -4,12 +4,12 @@ ArmorExpert patches **5 EFT client targets** on SPT 5.0 BE `0208cf7` (EFT 48982)
 
 ## Armor inspection and insert tooltips
 
-The armor component supplies the item’s inspection attributes. Locked built-in inserts also expose their stats in EFT’s plate tooltip. [Attribute definitions and calculations](../ArmorExpert.cs)
+The armor component supplies the item’s inspection attributes. Hover a locked built-in insert in the carrier’s inspection window to see its enabled armor stats. If its fitted body zones include the stomach and another area, **Also covers stomach** appears beneath durability. [Attribute definitions and calculations](../ArmorExpert.cs)
 
 | Patch | Target | Hook | Feature |
 | --- | --- | --- | --- |
 | `ArmorComponentPatch` | `ArmorComponent(Item, IArmorComponentTemplate, RepairableComponent, BuffComponent)` | Constructor postfix | Adds deflection, penetration thresholds, blunt throughput and effective durability to the owning item. Removable plates also receive a soft-armor blunt reduction attribute. [Source](../AttributePatches.cs) |
-| `BuiltInInsertTooltipPatch` | `ArmorPlatesFormatter.FormatArmorPlateTooltip(ArmorPlate, ArmorSlot, string)` | Postfix | Appends the enabled armor stats to EFT’s tooltip when the slot is locked and the plate is a native `BuiltInInserts` instance. [Source](../AttributePatches.cs) |
+| `FittedArmorTooltipPatch` | `ArmorPlatesFormatter.FormatArmorPlateTooltip(ArmorPlate, ArmorSlot, string)` | Postfix | Adds the stomach coverage note when applicable and appends enabled stats for locked built-in inserts. [Source](../AttributePatches.cs) |
 | `CompactCharacteristicPanelPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Maps a recognized custom attribute ID to an existing EFT sprite before the panel looks it up. Checking the boxed enum here avoids reboxing it in an icon-getter detour. [Source](../AttributePatches.cs) |
 
 ## Headgear and headsets
@@ -21,4 +21,4 @@ The armor component supplies the item’s inspection attributes. Locked built-in
 
 ## Verification
 
-Run `./build.ps1 -Test` from the checkout root. The binding tests resolve all five targets against the installed interop DLL and check their signatures and named hook arguments. Separate tests check the armor calculations against the installed native game code. [Build script](../build.ps1) · [Binding tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)
+Run `./build.ps1 -Test` from the checkout root. The binding tests resolve all five targets against the installed interop DLL and check their native method-pointer fields, signatures and hook arguments, including `__instance` and the tooltip’s `ref string __result`. Separate tests check the armor calculations against the installed native game code. [Build script](../build.ps1) · [Binding tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)

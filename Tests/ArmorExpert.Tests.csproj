@@ -9,6 +9,8 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\ArmorExpert.csproj" />
+        <Reference Include="$(SPTPath)\BepInEx\core\Il2CppInterop.Common.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\interop\PlayerEnums.dll" />
         <RuntimeHostConfigurationOption Include="SPTPath" Value="$(SPTPath)" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
         <PackageReference Include="NUnit" Version="4.3.2" />

@@ -9,7 +9,8 @@ namespace Liquidwarp.ArmorExpert;
 internal class CompactCharacteristicPanelPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
-        typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance);
+        typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance,
+            [typeof(ItemAttribute), typeof(SimpleTooltip), typeof(bool), typeof(int)]);
 
     [PatchPrefix]
     private static void PatchPrefix(ItemAttribute itemAttribute)
@@ -30,7 +31,7 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
     }
 }
 
-internal class BuiltInInsertTooltipPatch : ModulePatch
+internal class FittedArmorTooltipPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
         typeof(ArmorPlatesFormatter).GetMethod(nameof(ArmorPlatesFormatter.FormatArmorPlateTooltip),
@@ -43,6 +44,9 @@ internal class BuiltInInsertTooltipPatch : ModulePatch
             return;
 
         var armor = armorPlate.Armor;
+        if (Settings.Coverage.Value)
+            __result = Tooltips.AddStomachNote(__result, armor.ArmorColliders);
+
         bool showPen = Settings.Penetration.Value;
         bool showBlunt = Settings.BluntThroughput.Value;
         var pen = showPen || showBlunt ? Penetration.Current(armor) : default;

@@ -8,6 +8,7 @@ internal static class Settings
 
     private static int _order = 1000;
 
+    public static ConfigEntry<bool> Coverage { get; private set; }
     public static ConfigEntry<bool> Deflection { get; private set; }
     public static ConfigEntry<bool> Penetration { get; private set; }
     public static ConfigEntry<bool> BluntThroughput { get; private set; }
@@ -22,6 +23,7 @@ internal static class Settings
 
     public static void Init(ConfigFile config)
     {
+        Coverage = BindStat(config, "Coverage", "A note when a fitted insert also covers the stomach.");
         Deflection = BindStat(config, "Deflection chance", "Armor deflection chance by impact angle.");
         Penetration = BindStat(config, "Penetrated at 50/100%",
             "Penetration needed for a 50% and a 100% chance to penetrate the armor at its current durability.",

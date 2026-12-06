@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using Il2CppInterop.Common;
 using NUnit.Framework;
 
 namespace Liquidwarp.ArmorExpert.Tests;
@@ -30,7 +31,7 @@ public sealed class ClientCompatibilityTests
 
     [TestCase("CompactCharacteristicPanelPatch", typeof(void), "EFT.UI.CompactCharacteristicPanel", "Show",
         "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
-    [TestCase("BuiltInInsertTooltipPatch", typeof(string), "EFT.InventoryLogic.ArmorPlatesFormatter", "FormatArmorPlateTooltip",
+    [TestCase("FittedArmorTooltipPatch", typeof(string), "EFT.InventoryLogic.ArmorPlatesFormatter", "FormatArmorPlateTooltip",
         "EFT.InventoryLogic.ArmorPlate", "ArmorSlot", "System.String")]
     [TestCase("ArmorComponentPatch", typeof(void), "EFT.InventoryLogic.ArmorComponent", ".ctor",
         "EFT.InventoryLogic.Item", "EFT.InventoryLogic.IArmorComponentTemplate", "EFT.InventoryLogic.RepairableComponent", "EFT.InventoryLogic.BuffComponent")]
@@ -46,20 +47,29 @@ public sealed class ClientCompatibilityTests
         var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance);
         var target = (MethodBase)lookup.Invoke(instance, null);
         Assert.That(target, Is.Not.Null);
+        Assert.That(Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(target), Is.Not.Null,
+            $"{patchName} must target a generated IL2CPP method with a native pointer field");
         Assert.That(target.DeclaringType.FullName, Is.EqualTo(declaringType));
         Assert.That(target.Name, Is.EqualTo(methodName));
-        Assert.That(target.GetParameters().Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
+        var targetParameters = target.GetParameters();
+        Assert.That(targetParameters.Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
         if (target is MethodInfo method)
             Assert.That(method.ReturnType, Is.EqualTo(returnType));
 
-        // Harmony binds ordinary prefix/postfix arguments by name.
         foreach (var hook in patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
         {
             if (hook.Name is not ("PatchPrefix" or "PatchPostfix"))
                 continue;
-            foreach (var argument in hook.GetParameters().Where(p => !p.Name.StartsWith("__", StringComparison.Ordinal)))
-                Assert.That(target.GetParameters().Any(p => p.Name == argument.Name && p.ParameterType == argument.ParameterType),
-                    Is.True, $"{patchName} requires {argument.Name} on {target.Name}");
+            foreach (var argument in hook.GetParameters())
+            {
+                Type expected = argument.Name switch
+                {
+                    "__instance" when !target.IsStatic => target.DeclaringType,
+                    "__result" when target is MethodInfo result && result.ReturnType != typeof(void) => result.ReturnType.MakeByRefType(),
+                    _ => targetParameters.SingleOrDefault(p => p.Name == argument.Name)?.ParameterType
+                };
+                Assert.That(argument.ParameterType, Is.EqualTo(expected), $"{patchName}.{hook.Name}({argument.Name})");
+            }
         }
     }
 }
