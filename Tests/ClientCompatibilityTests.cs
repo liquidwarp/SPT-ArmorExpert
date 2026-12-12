@@ -29,6 +29,22 @@ public sealed class ClientCompatibilityTests
         return null;
     }
 
+    [Test]
+    public void InjectedAttributesHaveDistinctIdsOutsideTheInstalledEnum()
+    {
+        var stock = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))
+            .GetType("EFT.InventoryLogic.EItemAttributeId", throwOnError: true);
+        var values = ArmorAttributes.GetEnumValues();
+        Assert.That(values.Values, Is.Unique);
+        foreach (var (name, value) in values)
+        {
+            Assert.That(stock.IsEnumDefined(name), Is.False, name);
+            Assert.That(stock.IsEnumDefined(value), Is.False, name);
+        }
+        foreach (var id in Enum.GetValues<EArmorExtraAttributeId>())
+            Assert.That(values[$"ArmorExpert_{id}"], Is.EqualTo((int)id));
+    }
+
     [TestCase("CompactCharacteristicPanelPatch", typeof(void), "EFT.UI.CompactCharacteristicPanel", "Show",
         "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
     [TestCase("FittedArmorTooltipPatch", typeof(string), "EFT.InventoryLogic.ArmorPlatesFormatter", "FormatArmorPlateTooltip",

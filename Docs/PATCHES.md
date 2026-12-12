@@ -1,6 +1,8 @@
 # Harmony patch inventory
 
-ArmorExpert patches **5 EFT client targets** on SPT 5.0 BE `0208cf7` (EFT 48982). On load, SPT’s `PatchManager.EnablePatches()` discovers all five `ModulePatch` classes. [Client registration](../Plugin.cs)
+ArmorExpert patches **5 EFT client targets** on SPT 5.0 BE `c8ab681` (EFT 48982). On load, SPT’s `PatchManager.EnablePatches()` discovers all five `ModulePatch` classes. [Client registration](../Plugin.cs)
+
+Before enabling patches, ArmorExpert registers the 11 [custom attribute IDs](../ArmorExpert.cs) on IL2CPP’s `EItemAttributeId` with the prefix `ArmorExpert_`. For example, `ArmorExpert_Deflection` maps to `-7609`. Inspection labels and icons still use the existing display names and sprite mappings.
 
 ## Armor inspection and insert tooltips
 
@@ -20,5 +22,7 @@ The armor component supplies the item’s inspection attributes. Hover a locked 
 | `HeadphonesPatch` | `Equipment(string, EquipmentTemplate)` | Constructor postfix | Both headset subclasses call this base constructor. A native `TryCast<Headphones>()` limits the self-noise, ambient noise, gunshot compression, distortion and tone readouts to headsets. [Patch](../AttributePatches.cs) · [Headset attributes](../ArmorExpert.cs) |
 
 ## Verification
+
+The offline tests check for duplicate IDs and conflicts with the installed enum. For a runtime check, load ArmorExpert and MunitionsExpert in both orders. Use `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())` to verify that all stock entries and both sets of custom names survive. The generated managed enum only contains the stock entries.
 
 Run `./build.ps1 -Test` from the checkout root. The binding tests resolve all five targets against the installed interop DLL and check their native method-pointer fields, signatures and hook arguments, including `__instance` and the tooltip’s `ref string __result`. Separate tests check the armor calculations against the installed native game code. [Build script](../build.ps1) · [Binding tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)

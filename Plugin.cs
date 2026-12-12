@@ -1,5 +1,7 @@
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
+using EFT.InventoryLogic;
+using Il2CppInterop.Runtime.Injection;
 using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.ArmorExpert;
@@ -11,6 +13,7 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         Settings.Init(Config);
+        EnumInjector.InjectEnumValues<EItemAttributeId>(ArmorAttributes.GetEnumValues());
         new PatchManager(this, autoPatch: true).EnablePatches();
     }
 }

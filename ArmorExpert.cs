@@ -13,7 +13,7 @@ namespace Liquidwarp.ArmorExpert;
 
 internal enum EArmorExtraAttributeId
 {
-    // Arbitrary values. EFT values are all positive, this avoids future collisons.
+    // Keep these IDs stable. They are also registered on EFT's EItemAttributeId.
     GunshotCompression = -7610,
     Deflection = -7609,
     Penetration = -7608,
@@ -77,6 +77,14 @@ internal static class Tooltips
 
 internal static class ArmorAttributes
 {
+    internal static Dictionary<string, object> GetEnumValues()
+    {
+        var values = new Dictionary<string, object>();
+        foreach (var id in Enum.GetValues<EArmorExtraAttributeId>())
+            values.Add($"ArmorExpert_{id}", (int)id);
+        return values;
+    }
+
     public static EItemAttributeId GetIconId(EArmorExtraAttributeId id) => id switch
     {
         EArmorExtraAttributeId.Deflection => EItemAttributeId.Ricochet,

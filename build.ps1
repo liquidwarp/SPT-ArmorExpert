@@ -1,5 +1,5 @@
 param(
-    [string]$SPTPath = 'D:\SPT\5.0 BE 48982-0208cf7-20261203',
+    [string]$SPTPath = 'D:\SPT\5.0 BE 48982-c8ab681-20261211',
 
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
