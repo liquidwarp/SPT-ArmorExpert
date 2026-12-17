@@ -49,7 +49,7 @@ internal class FittedArmorTooltipPatch : ModulePatch
         bool showBlunt = settings.BluntThroughput.Value;
         var pen = showPen || showBlunt ? Penetration.Current(armor) : default;
         __result = Tooltips.AppendInsertStats(__result,
-            settings.EffectiveDurability.Value ? Format.WithMax(Durability.EffectiveCurrent(armor), Durability.EffectiveMax(armor)) : null,
+            settings.EffectiveDurability.Value ? Durability.Summary(armor) : null,
             settings.Deflection.Value ? new Deflection(armor.Template.RicochetVals).Details ?? "None" : null,
             showPen ? pen.Details : null,
             showBlunt ? pen.BluntSummary(armor.BluntThroughput, showEndpoints: true) : null);

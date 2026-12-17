@@ -6,8 +6,6 @@ internal sealed class Settings
 {
     private const string StatsSection = "Inspect Stats";
 
-    private static int _order = 1000;
-
     // Plugin.Load initializes all entries before enabling any patches.
     public static Settings Current { get; private set; } = null!;
     public static void Init(ConfigFile config) => Current = new(config);
@@ -27,32 +25,26 @@ internal sealed class Settings
 
     private Settings(ConfigFile config)
     {
-        Coverage = BindStat(config, "Coverage", "A note when a fitted insert also covers the stomach.");
-        Deflection = BindStat(config, "Deflection chance", "Armor deflection chance by impact angle.");
-        Penetration = BindStat(config, "Penetrated at 50/100%",
-            "Penetration needed for a 50% and a 100% chance to penetrate the armor at its current durability.",
-            Tooltips.Penetration);
-        BluntThroughput = BindStat(config, "Blunt at pen", "Blunt damage share and the penetration range it applies to.",
-            Tooltips.BluntThroughput);
-        SoftBluntReduction = BindStat(config, "Soft blunt reduction", "Blunt damage reduction of removable plates over soft armor.",
-            Tooltips.SoftBluntReduction);
-        EffectiveDurability = BindStat(config, "Effective durability", "Armor durability adjusted for material destructibility.");
-        SoundReduction = BindStat(config, "Sound reduction", "Sound reduction of helmets and face covers.",
-            Tooltips.SoundReduction);
-        SelfNoise = BindStat(config, "Self noise", "Headset volume of the player's own sounds.", Tooltips.SelfNoise);
-        AmbientNoise = BindStat(config, "Ambient noise", "Headset ambient compressor send and rain volume.");
-        GunshotCompression = BindStat(config, "Gunshot compression", "Headset gunshot compressor attack and release times.");
-        Distortion = BindStat(config, "Distortion", "Headset distortion.");
-        Tone = BindStat(config, "Tone", "Headset equalizer profile.");
+        int order = 1000;
+        ConfigEntry<bool> BindStat(string key, string description) =>
+            config.Bind(StatsSection, key, true,
+                new ConfigDescription(description, null, new ConfigurationManagerAttributes { Order = order-- }));
+
+        Coverage = BindStat("Coverage", "Show a note when a fitted insert also covers the stomach.");
+        Deflection = BindStat("Deflection chance", "Show armor deflection chance by impact angle.");
+        Penetration = BindStat("Penetrated at 50/100%",
+            $"Show penetration needed for a 50% and a 100% chance to penetrate the armor at its current durability. {Tooltips.Penetration}");
+        BluntThroughput = BindStat("Blunt at pen",
+            $"Show blunt damage share and the penetration range it applies to. {Tooltips.BluntThroughput}");
+        SoftBluntReduction = BindStat("Soft blunt reduction",
+            $"Show blunt damage reduction of removable plates over soft armor. {Tooltips.SoftBluntReduction}");
+        EffectiveDurability = BindStat("Effective durability", "Show armor durability adjusted for material destructibility.");
+        SoundReduction = BindStat("Sound reduction",
+            $"Show sound reduction of helmets and face covers. {Tooltips.SoundReduction}");
+        SelfNoise = BindStat("Self noise", $"Show headset volume of the player's own sounds. {Tooltips.SelfNoise}.");
+        AmbientNoise = BindStat("Ambient noise", "Show headset ambient compressor send and rain volume.");
+        GunshotCompression = BindStat("Gunshot compression", "Show headset gunshot compressor attack and release times.");
+        Distortion = BindStat("Distortion", "Show headset distortion.");
+        Tone = BindStat("Tone", "Show headset equalizer profile.");
     }
-
-    private static ConfigEntry<bool> BindStat(ConfigFile config, string key, string description, string? tooltip = null) =>
-        Bind(config, StatsSection, key, true,
-            $"Show {char.ToLowerInvariant(description[0])}{description.Substring(1)}" + (tooltip != null ? $" {Sentence(tooltip)}" : ""));
-
-    private static string Sentence(string text) => text.EndsWith(".") ? text : text + ".";
-
-    private static ConfigEntry<T> Bind<T>(ConfigFile config, string section, string key, T defaultValue, string description) =>
-        config.Bind(section, key, defaultValue,
-            new ConfigDescription(description, null, new ConfigurationManagerAttributes { Order = _order-- }));
 }

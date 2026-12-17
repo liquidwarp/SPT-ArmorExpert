@@ -105,8 +105,7 @@ public sealed class ArmorStatTests
     [TestCase(0f, 40f, 0.8f, "0(50)")]
     public void DurabilityUsesMaterialAndCollapsesMatchingRoundedValues(float current, float max, float destructibility, string text)
     {
-        Assert.That(Format.WithMax(Durability.Effective(current, destructibility), Durability.Effective(max, destructibility)),
-            Is.EqualTo(text));
+        Assert.That(Durability.FormatEffective(current, max, destructibility), Is.EqualTo(text));
     }
 
     [TestCase(100, -1.99f, 500, 0f, 4500, 0.49f, "Flat")]
