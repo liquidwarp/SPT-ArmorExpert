@@ -30,6 +30,22 @@ public sealed class ClientCompatibilityTests
     }
 
     [Test]
+    public void AttributeCallbacksDoNotRootTheirNativeOwners()
+    {
+        var game = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"));
+        var item = game.GetType("EFT.InventoryLogic.Item", throwOnError: true);
+        var component = game.GetType("EFT.InventoryLogic.ItemComponent", throwOnError: true);
+        // Inspect compiled captures, including locals shared by several lambdas.
+        var fields = typeof(ArmorAttributes).GetNestedTypes(BindingFlags.NonPublic)
+            .SelectMany(t => t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            .ToArray();
+        Assert.That(fields.Where(f => item.IsAssignableFrom(f.FieldType) || component.IsAssignableFrom(f.FieldType)),
+            Is.Empty, "An item-owned callback closes the retention cycle if it captures an item or component.");
+        Assert.That(fields.Count(f => f.FieldType.FullName == "Il2CppSystem.WeakReference"), Is.EqualTo(2),
+            "Armor and headgear each share a native weak reference across their callbacks.");
+    }
+
+    [Test]
     public void InjectedAttributesHaveDistinctIdsOutsideTheInstalledEnum()
     {
         var stock = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))

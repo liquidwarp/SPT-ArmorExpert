@@ -120,20 +120,24 @@ internal static class ArmorAttributes
     public static void AddExtraAttributes(this ArmorComponent armor)
     {
         Item item = armor.Item;
+        // The item owns these delegates. A strong wrapper captured here would keep it alive
+        // across both collectors. Resolve the native target afresh for each inspection.
+        var owner = new Il2CppSystem.WeakReference(armor);
+        ArmorComponent Current() => owner.Target?.TryCast<ArmorComponent>();
 
         item.Attributes.Add(Create(Settings.Deflection, EArmorExtraAttributeId.Deflection, "Deflection chance",
-            () => new Deflection(armor.Template.RicochetVals).Summary,
-            @base: () => armor.Template.RicochetVals.x,
-            tooltip: () => new Deflection(armor.Template.RicochetVals).Details));
+            () => Current() is { } a ? new Deflection(a.Template.RicochetVals).Summary : string.Empty,
+            @base: () => Current() is { } a ? a.Template.RicochetVals.x : 0f,
+            tooltip: () => Current() is { } a ? new Deflection(a.Template.RicochetVals).Details : null));
 
         item.Attributes.Add(Create(Settings.Penetration, EArmorExtraAttributeId.Penetration, "Penetrated at 50/100%",
-            () => Penetration.Current(armor).Summary,
-            @base: () => Penetration.Current(armor).Half,
+            () => Current() is { } a ? Penetration.Current(a).Summary : string.Empty,
+            @base: () => Current() is { } a ? Penetration.Current(a).Half : 0f,
             tooltip: () => Tooltips.Penetration));
 
         item.Attributes.Add(Create(Settings.BluntThroughput, EArmorExtraAttributeId.BluntThroughput, "Blunt at pen",
-            () => Penetration.Current(armor).BluntSummary(armor.BluntThroughput),
-            @base: () => armor.BluntThroughput,
+            () => Current() is { } a ? Penetration.Current(a).BluntSummary(a.BluntThroughput) : string.Empty,
+            @base: () => Current() is { } a ? a.BluntThroughput : 0f,
             tooltip: () => Tooltips.BluntThroughput,
             lessIsGood: true));
 
@@ -146,9 +150,9 @@ internal static class ArmorAttributes
         }
 
         item.Attributes.Add(Create(Settings.EffectiveDurability, EArmorExtraAttributeId.EffectiveDurability, "Effective durability",
-            () => Format.WithMax(Durability.EffectiveCurrent(armor), Durability.EffectiveMax(armor)),
-            @base: () => Durability.EffectiveMax(armor),
-            tooltip: () => Durability.Details(armor)));
+            () => Current() is { } a ? Format.WithMax(Durability.EffectiveCurrent(a), Durability.EffectiveMax(a)) : string.Empty,
+            @base: () => Current() is { } a ? Durability.EffectiveMax(a) : 0f,
+            tooltip: () => Current() is { } a ? Durability.Details(a) : null));
     }
 
     public static void AddExtraAttributes(this ArmoredEquipment equipment)
@@ -156,10 +160,12 @@ internal static class ArmorAttributes
         if (!Hearing.IsShown(equipment))
             return;
 
+        var owner = new Il2CppSystem.WeakReference(equipment);
+        ArmoredEquipment Current() => owner.Target?.TryCast<ArmoredEquipment>();
         equipment.Attributes.Add(Create(Settings.SoundReduction, EArmorExtraAttributeId.SoundReduction, "Sound reduction",
-            () => Hearing.Strength(equipment).ToString(),
-            @base: () => (float)Hearing.Strength(equipment),
-            tooltip: () => Hearing.Details(equipment),
+            () => Current() is { } gear ? Hearing.Strength(gear).ToString() : string.Empty,
+            @base: () => Current() is { } gear ? (float)Hearing.Strength(gear) : 0f,
+            tooltip: () => Current() is { } gear ? Hearing.Details(gear) : null,
             lessIsGood: true));
     }
 
