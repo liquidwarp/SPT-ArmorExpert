@@ -10,11 +10,15 @@ namespace Liquidwarp.ArmorExpert.Tests;
 [SetCulture("en-US")]
 public sealed class GameCalculationTests
 {
-    private PEReader _game;
+    private PEReader _game = null!; // Opened in OneTimeSetUp before NUnit runs any test.
 
     [OneTimeSetUp]
-    public void OpenGameAssembly() =>
-        _game = new PEReader(File.OpenRead(Path.Combine((string)AppContext.GetData("SPTPath"), "GameAssembly.dll")));
+    public void OpenGameAssembly()
+    {
+        string root = AppContext.GetData("SPTPath") as string
+            ?? throw new InvalidOperationException("Missing SPTPath in test configuration.");
+        _game = new PEReader(File.OpenRead(Path.Combine(root, "GameAssembly.dll")));
+    }
 
     [OneTimeTearDown]
     public void CloseGameAssembly() => _game?.Dispose();

@@ -5,6 +5,7 @@
     <Import Project="$(_SPTLocalProps)" Condition="'$(SPTPath)' == '' and '$(_SPTLocalProps)' != ''" />
 
     <PropertyGroup>
+        <Nullable>enable</Nullable>
         <Authors>Liquidwarp</Authors>
         <ModName>ArmorExpert</ModName>
         <ModGuidPrefix>net.liquidwarp</ModGuidPrefix>

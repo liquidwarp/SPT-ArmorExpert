@@ -93,7 +93,7 @@ public sealed class ArmorStatTests
     [TestCase(0f, 1f, 30f, "None", null)]
     [TestCase(1f, 0f, 91f, "None", null)]
     [TestCase(1f, 1f, 180f, "None", null)]
-    public void DeflectionSummaryAndTooltipAgree(float grazing, float threshold, float angle, string summary, string tooltip)
+    public void DeflectionSummaryAndTooltipAgree(float grazing, float threshold, float angle, string summary, string? tooltip)
     {
         var deflection = new Deflection(grazing, threshold, angle);
         Assert.That(deflection.Summary, Is.EqualTo(summary));

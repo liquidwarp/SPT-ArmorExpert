@@ -55,7 +55,7 @@ internal static class Tooltips
         return tooltip;
     }
 
-    internal static string AppendInsertStats(string tooltip, string durability, string deflection, string penetration, string blunt)
+    internal static string AppendInsertStats(string tooltip, string? durability, string? deflection, string? penetration, string? blunt)
     {
         if (durability == null && deflection == null && penetration == null && blunt == null)
             return tooltip;
@@ -67,7 +67,7 @@ internal static class Tooltips
         Append("Blunt damage on block", blunt);
         return text.ToString();
 
-        void Append(string label, string value)
+        void Append(string label, string? value)
         {
             if (value != null)
                 text.AppendLine().Append("<b>").Append(label).Append("</b>  ").Append(value);
@@ -98,7 +98,7 @@ internal static class ArmorAttributes
     };
 
     private static ItemAttribute Create(ConfigEntry<bool> setting, EArmorExtraAttributeId id, string displayName, Func<string> value,
-        Func<float> @base = null, Func<string> tooltip = null, bool lessIsGood = false)
+        Func<float>? @base = null, Func<string?>? tooltip = null, bool lessIsGood = false)
     {
         var boxedId = Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
         var attribute = new ItemAttribute(boxedId)
@@ -120,22 +120,23 @@ internal static class ArmorAttributes
     public static void AddExtraAttributes(this ArmorComponent armor)
     {
         Item item = armor.Item;
+        var settings = Settings.Current;
         // The item owns these delegates. A strong wrapper captured here would keep it alive
         // across both collectors. Resolve the native target afresh for each inspection.
         var owner = new Il2CppSystem.WeakReference(armor);
-        ArmorComponent Current() => owner.Target?.TryCast<ArmorComponent>();
+        ArmorComponent? Current() => owner.Target?.TryCast<ArmorComponent>();
 
-        item.Attributes.Add(Create(Settings.Deflection, EArmorExtraAttributeId.Deflection, "Deflection chance",
+        item.Attributes.Add(Create(settings.Deflection, EArmorExtraAttributeId.Deflection, "Deflection chance",
             () => Current() is { } a ? new Deflection(a.Template.RicochetVals).Summary : string.Empty,
             @base: () => Current() is { } a ? a.Template.RicochetVals.x : 0f,
             tooltip: () => Current() is { } a ? new Deflection(a.Template.RicochetVals).Details : null));
 
-        item.Attributes.Add(Create(Settings.Penetration, EArmorExtraAttributeId.Penetration, "Penetrated at 50/100%",
+        item.Attributes.Add(Create(settings.Penetration, EArmorExtraAttributeId.Penetration, "Penetrated at 50/100%",
             () => Current() is { } a ? Penetration.Current(a).Summary : string.Empty,
             @base: () => Current() is { } a ? Penetration.Current(a).Half : 0f,
             tooltip: () => Tooltips.Penetration));
 
-        item.Attributes.Add(Create(Settings.BluntThroughput, EArmorExtraAttributeId.BluntThroughput, "Blunt at pen",
+        item.Attributes.Add(Create(settings.BluntThroughput, EArmorExtraAttributeId.BluntThroughput, "Blunt at pen",
             () => Current() is { } a ? Penetration.Current(a).BluntSummary(a.BluntThroughput) : string.Empty,
             @base: () => Current() is { } a ? a.BluntThroughput : 0f,
             tooltip: () => Tooltips.BluntThroughput,
@@ -143,13 +144,13 @@ internal static class ArmorAttributes
 
         if (Blunt.IsRemovablePlate(armor))
         {
-            item.Attributes.Add(Create(Settings.SoftBluntReduction, EArmorExtraAttributeId.SoftBluntReduction, "Soft blunt reduction",
+            item.Attributes.Add(Create(settings.SoftBluntReduction, EArmorExtraAttributeId.SoftBluntReduction, "Soft blunt reduction",
                 () => Format.Percent(Blunt.SoftArmorReduction),
                 @base: () => Blunt.SoftArmorReduction,
                 tooltip: () => Tooltips.SoftBluntReduction));
         }
 
-        item.Attributes.Add(Create(Settings.EffectiveDurability, EArmorExtraAttributeId.EffectiveDurability, "Effective durability",
+        item.Attributes.Add(Create(settings.EffectiveDurability, EArmorExtraAttributeId.EffectiveDurability, "Effective durability",
             () => Current() is { } a ? Format.WithMax(Durability.EffectiveCurrent(a), Durability.EffectiveMax(a)) : string.Empty,
             @base: () => Current() is { } a ? Durability.EffectiveMax(a) : 0f,
             tooltip: () => Current() is { } a ? Durability.Details(a) : null));
@@ -160,9 +161,10 @@ internal static class ArmorAttributes
         if (!Hearing.IsShown(equipment))
             return;
 
+        var settings = Settings.Current;
         var owner = new Il2CppSystem.WeakReference(equipment);
-        ArmoredEquipment Current() => owner.Target?.TryCast<ArmoredEquipment>();
-        equipment.Attributes.Add(Create(Settings.SoundReduction, EArmorExtraAttributeId.SoundReduction, "Sound reduction",
+        ArmoredEquipment? Current() => owner.Target?.TryCast<ArmoredEquipment>();
+        equipment.Attributes.Add(Create(settings.SoundReduction, EArmorExtraAttributeId.SoundReduction, "Sound reduction",
             () => Current() is { } gear ? Hearing.Strength(gear).ToString() : string.Empty,
             @base: () => Current() is { } gear ? (float)Hearing.Strength(gear) : 0f,
             tooltip: () => Current() is { } gear ? Hearing.Details(gear) : null,
@@ -171,31 +173,32 @@ internal static class ArmorAttributes
 
     public static void AddExtraAttributes(this Headphones headphones)
     {
+        var settings = Settings.Current;
         HeadphonesTemplate template = headphones.Template;
 
-        headphones.Attributes.Add(Create(Settings.SelfNoise, EArmorExtraAttributeId.SelfNoise, "Self noise",
+        headphones.Attributes.Add(Create(settings.SelfNoise, EArmorExtraAttributeId.SelfNoise, "Self noise",
             () => Format.Decibels(template.ClientPlayerCompressorSendLevel),
             @base: () => template.ClientPlayerCompressorSendLevel,
             tooltip: () => Tooltips.SelfNoise,
             lessIsGood: true));
 
-        headphones.Attributes.Add(Create(Settings.AmbientNoise, EArmorExtraAttributeId.AmbientNoise, "Ambient noise",
+        headphones.Attributes.Add(Create(settings.AmbientNoise, EArmorExtraAttributeId.AmbientNoise, "Ambient noise",
             () => Format.Decibels(template.AmbientCompressorSendLevel),
             @base: () => template.AmbientCompressorSendLevel,
             tooltip: () => $"Ambient compressor send. Rain has a separate value of {Format.Decibels(template.PrecipitationVolume)}.",
             lessIsGood: true));
 
-        headphones.Attributes.Add(Create(Settings.GunshotCompression, EArmorExtraAttributeId.GunshotCompression, "Gunshot compression",
+        headphones.Attributes.Add(Create(settings.GunshotCompression, EArmorExtraAttributeId.GunshotCompression, "Gunshot compression",
             () => $"{template.GunsCompressorAttack:0.#} / {template.GunsCompressorRelease:0.#} ms",
             tooltip: () => "Attack / release. Shorter attack turns loud shots down faster. Shorter release restores volume sooner."
                 + $"\nThreshold {Format.Decibels(template.GunsCompressorThreshold)} · Gain {Format.Decibels(template.GunsCompressorGain)}"));
 
-        headphones.Attributes.Add(Create(Settings.Distortion, EArmorExtraAttributeId.Distortion, "Distortion",
+        headphones.Attributes.Add(Create(settings.Distortion, EArmorExtraAttributeId.Distortion, "Distortion",
             () => Format.Percent(template.Distortion),
             @base: () => template.Distortion,
             lessIsGood: true));
 
-        headphones.Attributes.Add(Create(Settings.Tone, EArmorExtraAttributeId.Tone, "Tone",
+        headphones.Attributes.Add(Create(settings.Tone, EArmorExtraAttributeId.Tone, "Tone",
             () => Tone.Summary(template),
             tooltip: () => Tone.Details(template)));
     }
@@ -275,7 +278,7 @@ internal readonly struct Deflection(float grazing, float threshold, float minAng
         ? $"{Format.Percent(_thresholdChance)} → {Format.Percent(_grazingChance)} above {Format.Angle(_minAngle)}"
         : "None";
 
-    public string Details
+    public string? Details
     {
         get
         {

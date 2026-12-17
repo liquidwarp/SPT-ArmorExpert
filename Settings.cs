@@ -2,26 +2,30 @@ using BepInEx.Configuration;
 
 namespace Liquidwarp.ArmorExpert;
 
-internal static class Settings
+internal sealed class Settings
 {
     private const string StatsSection = "Inspect Stats";
 
     private static int _order = 1000;
 
-    public static ConfigEntry<bool> Coverage { get; private set; }
-    public static ConfigEntry<bool> Deflection { get; private set; }
-    public static ConfigEntry<bool> Penetration { get; private set; }
-    public static ConfigEntry<bool> BluntThroughput { get; private set; }
-    public static ConfigEntry<bool> SoftBluntReduction { get; private set; }
-    public static ConfigEntry<bool> EffectiveDurability { get; private set; }
-    public static ConfigEntry<bool> SoundReduction { get; private set; }
-    public static ConfigEntry<bool> SelfNoise { get; private set; }
-    public static ConfigEntry<bool> AmbientNoise { get; private set; }
-    public static ConfigEntry<bool> GunshotCompression { get; private set; }
-    public static ConfigEntry<bool> Distortion { get; private set; }
-    public static ConfigEntry<bool> Tone { get; private set; }
+    // Plugin.Load initializes all entries before enabling any patches.
+    public static Settings Current { get; private set; } = null!;
+    public static void Init(ConfigFile config) => Current = new(config);
 
-    public static void Init(ConfigFile config)
+    public ConfigEntry<bool> Coverage { get; }
+    public ConfigEntry<bool> Deflection { get; }
+    public ConfigEntry<bool> Penetration { get; }
+    public ConfigEntry<bool> BluntThroughput { get; }
+    public ConfigEntry<bool> SoftBluntReduction { get; }
+    public ConfigEntry<bool> EffectiveDurability { get; }
+    public ConfigEntry<bool> SoundReduction { get; }
+    public ConfigEntry<bool> SelfNoise { get; }
+    public ConfigEntry<bool> AmbientNoise { get; }
+    public ConfigEntry<bool> GunshotCompression { get; }
+    public ConfigEntry<bool> Distortion { get; }
+    public ConfigEntry<bool> Tone { get; }
+
+    private Settings(ConfigFile config)
     {
         Coverage = BindStat(config, "Coverage", "A note when a fitted insert also covers the stomach.");
         Deflection = BindStat(config, "Deflection chance", "Armor deflection chance by impact angle.");
@@ -42,7 +46,7 @@ internal static class Settings
         Tone = BindStat(config, "Tone", "Headset equalizer profile.");
     }
 
-    private static ConfigEntry<bool> BindStat(ConfigFile config, string key, string description, string tooltip = null) =>
+    private static ConfigEntry<bool> BindStat(ConfigFile config, string key, string description, string? tooltip = null) =>
         Bind(config, StatsSection, key, true,
             $"Show {char.ToLowerInvariant(description[0])}{description.Substring(1)}" + (tooltip != null ? $" {Sentence(tooltip)}" : ""));
 

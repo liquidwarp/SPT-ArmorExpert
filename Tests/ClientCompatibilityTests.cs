@@ -9,8 +9,10 @@ namespace Liquidwarp.ArmorExpert.Tests;
 public sealed class ClientCompatibilityTests
 {
     private static readonly Assembly PluginAssembly = typeof(Format).Assembly;
-    private readonly AssemblyLoadContext _context = AssemblyLoadContext.GetLoadContext(PluginAssembly);
-    private readonly string _bepInEx = Path.Combine((string)AppContext.GetData("SPTPath"), "BepInEx");
+    private readonly AssemblyLoadContext _context = AssemblyLoadContext.GetLoadContext(PluginAssembly)
+        ?? throw new InvalidOperationException("The plugin assembly has no load context.");
+    private readonly string _bepInEx = Path.Combine(AppContext.GetData("SPTPath") as string
+        ?? throw new InvalidOperationException("Missing SPTPath in test configuration."), "BepInEx");
 
     [OneTimeSetUp]
     public void UseInstalledAssemblies() => _context.Resolving += Resolve;
@@ -18,7 +20,7 @@ public sealed class ClientCompatibilityTests
     [OneTimeTearDown]
     public void ReleaseResolver() => _context.Resolving -= Resolve;
 
-    private Assembly Resolve(AssemblyLoadContext context, AssemblyName name)
+    private Assembly? Resolve(AssemblyLoadContext context, AssemblyName name)
     {
         foreach (string folder in new[] { "interop", "core", @"plugins\sptushonka" })
         {
@@ -29,12 +31,15 @@ public sealed class ClientCompatibilityTests
         return null;
     }
 
+    private static Type RequiredType(Assembly assembly, string name) =>
+        assembly.GetType(name) ?? throw new TypeLoadException($"Missing type {name} in {assembly.FullName}.");
+
     [Test]
     public void AttributeCallbacksDoNotRootTheirNativeOwners()
     {
         var game = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"));
-        var item = game.GetType("EFT.InventoryLogic.Item", throwOnError: true);
-        var component = game.GetType("EFT.InventoryLogic.ItemComponent", throwOnError: true);
+        var item = RequiredType(game, "EFT.InventoryLogic.Item");
+        var component = RequiredType(game, "EFT.InventoryLogic.ItemComponent");
         // Inspect compiled captures, including locals shared by several lambdas.
         var fields = typeof(ArmorAttributes).GetNestedTypes(BindingFlags.NonPublic)
             .SelectMany(t => t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
@@ -48,8 +53,8 @@ public sealed class ClientCompatibilityTests
     [Test]
     public void InjectedAttributesHaveDistinctIdsOutsideTheInstalledEnum()
     {
-        var stock = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))
-            .GetType("EFT.InventoryLogic.EItemAttributeId", throwOnError: true);
+        var game = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"));
+        var stock = RequiredType(game, "EFT.InventoryLogic.EItemAttributeId");
         var values = ArmorAttributes.GetEnumValues();
         Assert.That(values.Values, Is.Unique);
         foreach (var (name, value) in values)
@@ -73,15 +78,16 @@ public sealed class ClientCompatibilityTests
         "System.String", "EFT.InventoryLogic.EquipmentTemplate")]
     public void PatchResolvesInstalledSignature(string patchName, Type returnType, string declaringType, string methodName, params string[] parameters)
     {
-        Type patch = PluginAssembly.GetType($"Liquidwarp.ArmorExpert.{patchName}", throwOnError: true);
+        Type patch = RequiredType(PluginAssembly, $"Liquidwarp.ArmorExpert.{patchName}");
         // GetTargetMethod only inspects types. Skip the base constructor, which initializes Harmony.
         object instance = RuntimeHelpers.GetUninitializedObject(patch);
-        var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance);
-        var target = (MethodBase)lookup.Invoke(instance, null);
-        Assert.That(target, Is.Not.Null);
+        var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance)
+            ?? throw new MissingMethodException(patch.FullName, "GetTargetMethod");
+        var target = lookup.Invoke(instance, null) as MethodBase
+            ?? throw new AssertionException($"{patchName} did not resolve a target.");
         Assert.That(Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(target), Is.Not.Null,
             $"{patchName} must target a generated IL2CPP method with a native pointer field");
-        Assert.That(target.DeclaringType.FullName, Is.EqualTo(declaringType));
+        Assert.That(target.DeclaringType?.FullName, Is.EqualTo(declaringType));
         Assert.That(target.Name, Is.EqualTo(methodName));
         var targetParameters = target.GetParameters();
         Assert.That(targetParameters.Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
@@ -94,7 +100,7 @@ public sealed class ClientCompatibilityTests
                 continue;
             foreach (var argument in hook.GetParameters())
             {
-                Type expected = argument.Name switch
+                Type? expected = argument.Name switch
                 {
                     "__instance" when !target.IsStatic => target.DeclaringType,
                     "__result" when target is MethodInfo result && result.ReturnType != typeof(void) => result.ReturnType.MakeByRefType(),

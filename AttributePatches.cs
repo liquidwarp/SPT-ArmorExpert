@@ -7,12 +7,12 @@ namespace Liquidwarp.ArmorExpert;
 
 internal class CompactCharacteristicPanelPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance,
             [typeof(ItemAttribute), typeof(SimpleTooltip), typeof(bool), typeof(int)]);
 
     [PatchPrefix]
-    private static void PatchPrefix(ItemAttribute itemAttribute)
+    private static void PatchPrefix(ItemAttribute? itemAttribute)
     {
         // Patching GetAttributeIcon directly would rebox its native Enum parameter.
         if (itemAttribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id))
@@ -30,7 +30,7 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
 
 internal class FittedArmorTooltipPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(ArmorPlatesFormatter).GetMethod(nameof(ArmorPlatesFormatter.FormatArmorPlateTooltip),
             [typeof(ArmorPlate), typeof(ArmorSlot), typeof(string)]);
 
@@ -41,15 +41,16 @@ internal class FittedArmorTooltipPatch : ModulePatch
             return;
 
         var armor = armorPlate.Armor;
-        if (Settings.Coverage.Value)
+        var settings = Settings.Current;
+        if (settings.Coverage.Value)
             __result = Tooltips.AddStomachNote(__result, armor.ArmorColliders);
 
-        bool showPen = Settings.Penetration.Value;
-        bool showBlunt = Settings.BluntThroughput.Value;
+        bool showPen = settings.Penetration.Value;
+        bool showBlunt = settings.BluntThroughput.Value;
         var pen = showPen || showBlunt ? Penetration.Current(armor) : default;
         __result = Tooltips.AppendInsertStats(__result,
-            Settings.EffectiveDurability.Value ? Format.WithMax(Durability.EffectiveCurrent(armor), Durability.EffectiveMax(armor)) : null,
-            Settings.Deflection.Value ? new Deflection(armor.Template.RicochetVals).Details ?? "None" : null,
+            settings.EffectiveDurability.Value ? Format.WithMax(Durability.EffectiveCurrent(armor), Durability.EffectiveMax(armor)) : null,
+            settings.Deflection.Value ? new Deflection(armor.Template.RicochetVals).Details ?? "None" : null,
             showPen ? pen.Details : null,
             showBlunt ? pen.BluntSummary(armor.BluntThroughput, showEndpoints: true) : null);
     }
@@ -57,7 +58,7 @@ internal class FittedArmorTooltipPatch : ModulePatch
 
 internal class ArmorComponentPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(ArmorComponent).GetConstructor(
             [typeof(Item), typeof(IArmorComponentTemplate), typeof(RepairableComponent), typeof(BuffComponent)]);
 
@@ -68,7 +69,7 @@ internal class ArmorComponentPatch : ModulePatch
 
 internal class ArmoredEquipmentPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(ArmoredEquipment).GetConstructor([typeof(string), typeof(ArmoredEquipmentTemplate)]);
 
     [PatchPostfix]
@@ -79,7 +80,7 @@ internal class ArmoredEquipmentPatch : ModulePatch
 internal class HeadphonesPatch : ModulePatch
 {
     // Both headset subclasses call Equipment directly. Their native constructor is shared with ArmBand.
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(Equipment).GetConstructor([typeof(string), typeof(EquipmentTemplate)]);
 
     [PatchPostfix]
