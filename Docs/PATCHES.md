@@ -6,7 +6,9 @@ Before enabling patches, ArmorExpert registers the 11 [custom attribute IDs](../
 
 ## Armor inspection and insert tooltips
 
-The armor component supplies the item’s inspection attributes. Hover a locked built-in insert in the carrier’s inspection window to see its enabled armor stats. If its fitted body zones include the stomach and another area, **Also covers stomach** appears beneath durability. [Attribute definitions and calculations](../ArmorExpert.cs)
+All 12 [Inspect Stats settings](../Settings.cs) default to on. The constructor patches add eligible attributes even when disabled. Each attribute reads its setting when EFT asks for its display type, returning `Compact` when enabled and `Special` otherwise.
+
+Hover a locked built-in insert in the carrier’s inspection window to see its enabled armor stats. The tooltip checks **Coverage** independently of the four stats. When enabled, **Also covers stomach** appears beneath durability if the insert covers the stomach and another area. [Attribute definitions and calculations](../ArmorExpert.cs) · [Coverage tests](../Tests/ArmorCoverageTests.cs)
 
 | Patch | Target | Hook | Feature |
 | --- | --- | --- | --- |
@@ -18,7 +20,7 @@ The armor component supplies the item’s inspection attributes. Hover a locked 
 
 | Patch | Target | Hook | Feature |
 | --- | --- | --- | --- |
-| `ArmoredEquipmentPatch` | `ArmoredEquipment(string, ArmoredEquipmentTemplate)` | Constructor postfix | Adds the sound-reduction readout to eligible headgear. [Patch](../AttributePatches.cs) · [Eligibility and readout](../ArmorExpert.cs) |
+| `ArmoredEquipmentPatch` | `ArmoredEquipment(string, ArmoredEquipmentTemplate)` | Constructor postfix | Adds sound reduction to headwear and face covers with armor or an armor slot, and to any other armored equipment with nonzero sound reduction at construction. The readout shows the strongest reduction from the item or its attachments. [Patch](../AttributePatches.cs) · [Eligibility and readout](../ArmorExpert.cs) |
 | `HeadphonesPatch` | `Equipment(string, EquipmentTemplate)` | Constructor postfix | Both headset subclasses call this base constructor. A native `TryCast<Headphones>()` limits the self-noise, ambient noise, gunshot compression, distortion and tone readouts to headsets. [Patch](../AttributePatches.cs) · [Headset attributes](../ArmorExpert.cs) |
 
 ## Verification
