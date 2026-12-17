@@ -1,7 +1,6 @@
 using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI;
-using Il2CppInterop.Runtime;
 using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.ArmorExpert;
@@ -16,11 +15,9 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
     private static void PatchPrefix(ItemAttribute itemAttribute)
     {
         // Patching GetAttributeIcon directly would rebox its native Enum parameter.
-        var boxed = itemAttribute?.Id;
-        if (boxed == null || IL2CPP.il2cpp_object_get_class(boxed.Pointer) != Il2CppClassPointerStore<EItemAttributeId>.NativeClassPtr)
+        if (itemAttribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id))
             return;
 
-        var id = boxed.Unbox<EItemAttributeId>();
         var iconId = ArmorAttributes.GetIconId((EArmorExtraAttributeId)id);
         if (iconId == EItemAttributeId.Undefined)
             return;

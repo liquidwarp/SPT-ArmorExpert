@@ -1,6 +1,6 @@
 # Harmony patch inventory
 
-ArmorExpert patches **5 EFT client targets** on SPT 5.0 BE `c8ab681` (EFT 48982). On load, SPT’s `PatchManager.EnablePatches()` discovers all five `ModulePatch` classes. [Client registration](../Plugin.cs)
+ArmorExpert patches **5 EFT client targets** on SPT 5.0 BE `64eb88e` (EFT 48982). Reading boxed attribute IDs requires `TryUnbox<EItemAttributeId>`, available in Il2CppInterop 1.6.25. BE `c8ab681` ships 1.6.19 and lacks this method. On load, SPT’s `PatchManager.EnablePatches()` discovers all five `ModulePatch` classes. [Client registration](../Plugin.cs)
 
 Before enabling patches, ArmorExpert registers the 11 [custom attribute IDs](../ArmorExpert.cs) on IL2CPP’s `EItemAttributeId` with the prefix `ArmorExpert_`. For example, `ArmorExpert_Deflection` maps to `-7609`. Inspection labels and icons still use the existing display names and sprite mappings.
 
