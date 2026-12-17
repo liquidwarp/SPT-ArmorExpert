@@ -1,5 +1,5 @@
 param(
-    [string]$SPTPath = 'D:\SPT\5.0 BE 48982-c8ab681-20261211',
+    [string]$SPTPath,
 
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
@@ -12,6 +12,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $PSBoundParameters.ContainsKey('SPTPath')) {
+    $SPTPath = dotnet msbuild "$PSScriptRoot\Directory.Build.props" -getProperty:SPTPath
+    if ($LASTEXITCODE -ne 0) { throw "Could not read SPTPath from MSBuild. $SPTPath" }
+}
+if (-not $SPTPath) { throw 'Pass -SPTPath or define SPTPath in SPT.5.0.local.props above the repository.' }
 
 if (-not (Test-Path -LiteralPath "$SPTPath\BepInEx\interop\Assembly-CSharp.dll")) {
     throw "SPT 5.0 client interop assemblies not found at '$SPTPath'"
