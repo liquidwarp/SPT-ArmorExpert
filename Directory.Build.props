@@ -19,6 +19,7 @@
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
         <DebugType>None</DebugType>
         <GenerateDependencyFile>false</GenerateDependencyFile>
     </PropertyGroup>
