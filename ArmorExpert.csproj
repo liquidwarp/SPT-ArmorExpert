@@ -3,31 +3,19 @@
     <PropertyGroup>
         <TargetFramework>netstandard2.1</TargetFramework>
         <LangVersion>latest</LangVersion>
+        <ManagedDir>$(SPTPath)\EscapeFromTarkov_Data\Managed</ManagedDir>
         <ModDir>BepInEx\plugins</ModDir>
+        <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**</DefaultItemExcludes>
     </PropertyGroup>
 
     <ItemGroup>
-        <Reference Include="Assembly-CSharp">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll</HintPath>
-        </Reference>
-        <Reference Include="BepInEx">
-            <HintPath>$(SPTPath)\BepInEx\core\BepInEx.dll</HintPath>
-        </Reference>
-        <Reference Include="Comfort">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
-        </Reference>
-        <Reference Include="ItemComponent.Types">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\ItemComponent.Types.dll</HintPath>
-        </Reference>
-        <Reference Include="spt-reflection">
-            <HintPath>$(SPTPath)\BepInEx\plugins\spt\spt-reflection.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\UnityEngine.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.CoreModule">
-            <HintPath>$(SPTPath)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
-        </Reference>
+        <Reference Include="$(ManagedDir)\Assembly-CSharp.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.dll" Private="false" />
+        <Reference Include="$(ManagedDir)\Comfort.dll" Private="false" />
+        <Reference Include="$(ManagedDir)\ItemComponent.Types.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\plugins\spt\spt-reflection.dll" Private="false" />
+        <Reference Include="$(ManagedDir)\UnityEngine.dll" Private="false" />
+        <Reference Include="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
     </ItemGroup>
 
     <Target Name="RequireSPTPath" BeforeTargets="ResolveAssemblyReferences">
