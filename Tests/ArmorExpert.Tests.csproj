@@ -9,6 +9,9 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\ArmorExpert.csproj" />
+        <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.Core.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\interop\Assembly-CSharp.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\interop\Il2Cppmscorlib.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\core\Il2CppInterop.Common.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\interop\PlayerEnums.dll" />
         <RuntimeHostConfigurationOption Include="SPTPath" Value="$(SPTPath)" />

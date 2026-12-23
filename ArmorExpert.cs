@@ -3,6 +3,7 @@ using EFT;
 using EFT.InventoryLogic;
 using Il2CppInterop.Runtime;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Text;
 
@@ -72,6 +73,31 @@ internal static class Tooltips
     }
 }
 
+internal sealed class AttributeDisplay
+{
+    // Each setting describes one row. GetOrAdd can race, so only initialize the winning
+    // entry's native delegates and boxed ID.
+    private static readonly ConcurrentDictionary<ConfigEntry<bool>, Lazy<AttributeDisplay>> Displays = new();
+
+    internal static Lazy<AttributeDisplay> For(ConfigEntry<bool> setting, EArmorExtraAttributeId id, string label) =>
+        Displays.GetOrAdd(setting, static (entry, row) =>
+            new Lazy<AttributeDisplay>(() => new AttributeDisplay(entry, row.Id, row.Label)), (Id: id, Label: label));
+
+    internal Il2CppSystem.Enum Id { get; }
+    internal Il2CppSystem.Func<string> Label { get; }
+    internal Il2CppSystem.Func<EItemAttributeDisplayType> DisplayType { get; }
+
+    private AttributeDisplay(ConfigEntry<bool> setting, EArmorExtraAttributeId id, string label)
+    {
+        Id = Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
+        Label = (Func<string>)(() => label);
+        DisplayType = VisibilityFor(setting);
+    }
+
+    internal static Func<EItemAttributeDisplayType> VisibilityFor(ConfigEntry<bool> setting) => () =>
+        setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special;
+}
+
 internal static class ArmorAttributes
 {
     internal static Dictionary<string, object> GetEnumValues()
@@ -97,14 +123,13 @@ internal static class ArmorAttributes
     private static ItemAttribute Create(ConfigEntry<bool> setting, EArmorExtraAttributeId id, string displayName, Func<string> value,
         Func<float>? @base = null, Func<string?>? tooltip = null, bool lessIsGood = false)
     {
-        var boxedId = Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
-        var attribute = new ItemAttribute(boxedId)
+        var display = AttributeDisplay.For(setting, id, displayName).Value;
+        var attribute = new ItemAttribute(display.Id)
         {
             Name = Enum.GetName(id),
-            DisplayNameFunc = (Func<string>)(() => displayName),
+            DisplayNameFunc = display.Label,
             StringValue = value,
-            DisplayType = (Func<EItemAttributeDisplayType>)(() =>
-                setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special),
+            DisplayType = display.DisplayType,
             LessIsGood = lessIsGood,
         };
         if (@base != null)

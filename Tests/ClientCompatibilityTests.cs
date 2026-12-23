@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using BepInEx.Configuration;
+using EFT.InventoryLogic;
 using Il2CppInterop.Common;
 using NUnit.Framework;
 
@@ -48,6 +50,23 @@ public sealed class ClientCompatibilityTests
             Is.Empty, "An item-owned callback closes the retention cycle if it captures an item or component.");
         Assert.That(fields.Count(f => f.FieldType.FullName == "Il2CppSystem.WeakReference"), Is.EqualTo(2),
             "Armor and headgear each share a native weak reference across their callbacks.");
+    }
+
+    [Test]
+    public void ArmorDisplayIsReusedAndFollowsTheSetting()
+    {
+        var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)
+            { SaveOnConfigSet = false };
+        var setting = config.Bind("Inspect Stats", "Deflection chance", true, "");
+        var display = AttributeDisplay.For(setting, EArmorExtraAttributeId.Deflection, "Deflection chance");
+        var visibility = AttributeDisplay.VisibilityFor(setting);
+        Assert.That(visibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
+
+        setting.Value = false;
+        Assert.That(AttributeDisplay.For(setting, EArmorExtraAttributeId.Deflection, "Deflection chance"), Is.SameAs(display));
+        Assert.That(visibility(), Is.EqualTo(EItemAttributeDisplayType.Special));
+        setting.Value = true;
+        Assert.That(visibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
     }
 
     [Test]

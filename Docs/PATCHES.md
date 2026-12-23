@@ -25,6 +25,8 @@ Hover a locked built-in insert in the carrier’s inspection window to see its e
 
 ## Verification
 
+Each attribute gets its own live readouts. Rows with the same setting, ID and label reuse the boxed ID and native display delegates. The visibility callback reads the current setting. With two pieces of armor already loaded, toggle a stat in F12 and reopen both inspection panels. Check that visibility changes on both and that the values still reflect each item's durability.
+
 Armor and headgear each share one `Il2CppSystem.WeakReference` across their live readouts. The native item owns the attribute callbacks, so capturing the item or component directly would keep it alive through the managed delegate. A weak reference to the native object also lets the callbacks read current durability and attachments after the original managed wrapper has been collected. Headset readouts use the template alone. [Attribute callbacks](../ArmorExpert.cs)
 
 The [offline capture test](../Tests/ClientCompatibilityTests.cs) checks the compiled callbacks for strong references to items and components. In a disposable client, retain the item, collect managed wrappers, then damage or repair the armor and change a helmet attachment. Verify the same attributes reflect the new values. Release the items, run both collectors, and check native weak references to the items clear. Repeat with the readouts disabled.
