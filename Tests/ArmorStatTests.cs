@@ -5,6 +5,37 @@ namespace Liquidwarp.ArmorExpert.Tests;
 [SetCulture("en-US")]
 public sealed class ArmorStatTests
 {
+    [TestCase(true, true, false)]
+    [TestCase(true, false, false)]
+    [TestCase(false, true, false)]
+    [TestCase(false, false, true)]
+    public void RepeatedInspectionAndComparisonAddEachEligibleGroupOnce(bool armor, bool hearing, bool headphones)
+    {
+        var existing = new List<EArmorExtraAttributeId> { (EArmorExtraAttributeId)12345 };
+        for (int visit = 0; visit < 3; visit++)
+        {
+            var pending = new ArmorAttributes.PendingRows(armor, hearing, headphones);
+            foreach (var id in existing) pending.Observe(id);
+            Assert.That(pending.Any, Is.EqualTo(visit == 0));
+            if (pending.Armor) existing.Add(EArmorExtraAttributeId.Deflection);
+            if (pending.Hearing) existing.Add(EArmorExtraAttributeId.SoundReduction);
+            if (pending.Headphones) existing.Add(EArmorExtraAttributeId.SelfNoise);
+        }
+        Assert.That(existing, Is.Unique);
+        Assert.That(existing.Contains(EArmorExtraAttributeId.Deflection), Is.EqualTo(armor));
+        Assert.That(existing.Contains(EArmorExtraAttributeId.SoundReduction), Is.EqualTo(hearing));
+        Assert.That(existing.Contains(EArmorExtraAttributeId.SelfNoise), Is.EqualTo(headphones));
+    }
+
+    [Test]
+    public void AnExistingArmorGroupStillAllowsANewHearingRow()
+    {
+        var pending = new ArmorAttributes.PendingRows(armor: true, hearing: true, headphones: false);
+        pending.Observe(EArmorExtraAttributeId.Deflection);
+        Assert.That(pending.Armor, Is.False);
+        Assert.That(pending.Hearing, Is.True);
+    }
+
     // Scan whole powers independently of the plugin's closed-form threshold calculations.
     private static IEnumerable<float> Resistances()
     {

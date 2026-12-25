@@ -100,6 +100,25 @@ internal sealed class AttributeDisplay
 
 internal static class ArmorAttributes
 {
+    // The first row of each group is always present, even when hidden in settings.
+    internal struct PendingRows(bool armor, bool hearing, bool headphones)
+    {
+        internal bool Armor = armor;
+        internal bool Hearing = hearing;
+        internal bool Headphones = headphones;
+        internal readonly bool Any => Armor || Hearing || Headphones;
+
+        internal void Observe(EArmorExtraAttributeId id)
+        {
+            switch (id)
+            {
+                case EArmorExtraAttributeId.Deflection: Armor = false; break;
+                case EArmorExtraAttributeId.SoundReduction: Hearing = false; break;
+                case EArmorExtraAttributeId.SelfNoise: Headphones = false; break;
+            }
+        }
+    }
+
     internal static Dictionary<string, object> GetEnumValues()
     {
         var values = new Dictionary<string, object>();
@@ -139,7 +158,31 @@ internal static class ArmorAttributes
         return attribute;
     }
 
-    public static void AddExtraAttributes(this ArmorComponent armor)
+    internal static void EnsureAdded(Item? item)
+    {
+        if (item == null) return;
+
+        var headphones = item.TryCast<Headphones>();
+        var equipment = item.TryCast<ArmoredEquipment>();
+        // Vests can have armor without deriving from ArmoredEquipment.
+        var armor = equipment?.Armor ?? item.GetItemComponent<ArmorComponent>();
+        var pending = new PendingRows(armor != null, equipment != null, headphones != null);
+        if (!pending.Any) return;
+
+        // The native rows survive replacement of the managed wrapper.
+        foreach (var attribute in item.Attributes)
+        {
+            if (attribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id)) continue;
+            pending.Observe((EArmorExtraAttributeId)id);
+            if (!pending.Any) return;
+        }
+
+        if (pending.Armor) AddExtraAttributes(armor!);
+        if (pending.Hearing) AddExtraAttributes(equipment!);
+        if (pending.Headphones) AddExtraAttributes(headphones!);
+    }
+
+    private static void AddExtraAttributes(ArmorComponent armor)
     {
         Item item = armor.Item;
         var settings = Settings.Current;
@@ -178,7 +221,7 @@ internal static class ArmorAttributes
             tooltip: () => Current() is { } a ? Durability.Details(a) : null));
     }
 
-    public static void AddExtraAttributes(this ArmoredEquipment equipment)
+    private static void AddExtraAttributes(ArmoredEquipment equipment)
     {
         if (!Hearing.IsShown(equipment))
             return;
@@ -193,7 +236,7 @@ internal static class ArmorAttributes
             lessIsGood: true));
     }
 
-    public static void AddExtraAttributes(this Headphones headphones)
+    private static void AddExtraAttributes(Headphones headphones)
     {
         var settings = Settings.Current;
         HeadphonesTemplate template = headphones.Template;

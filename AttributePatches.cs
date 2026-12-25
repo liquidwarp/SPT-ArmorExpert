@@ -56,34 +56,36 @@ internal class FittedArmorTooltipPatch : ModulePatch
     }
 }
 
-internal class ArmorComponentPatch : ModulePatch
+// The compact panel receives individual rows after EFT has already filtered the list.
+internal class InspectAttributesPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
-        typeof(ArmorComponent).GetConstructor(
-            [typeof(Item), typeof(IArmorComponentTemplate), typeof(RepairableComponent), typeof(BuffComponent)]);
+        typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.RecreateAttributeBars), []);
 
-    [PatchPostfix]
-    private static void PatchPostfix(ArmorComponent __instance) =>
-        __instance.AddExtraAttributes();
+    [PatchPrefix]
+    private static void PatchPrefix(ItemSpecificationPanel __instance) =>
+        ArmorAttributes.EnsureAdded(__instance._item);
 }
 
-internal class ArmoredEquipmentPatch : ModulePatch
+internal class CompareAttributesPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
-        typeof(ArmoredEquipment).GetConstructor([typeof(string), typeof(ArmoredEquipmentTemplate)]);
+        typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.SyncCompareAttributes), [typeof(Item)]);
 
-    [PatchPostfix]
-    private static void PatchPostfix(ArmoredEquipment __instance) =>
-        __instance.AddExtraAttributes();
+    [PatchPrefix]
+    private static void PatchPrefix(Item? compareItem) =>
+        ArmorAttributes.EnsureAdded(compareItem);
 }
 
-internal class HeadphonesPatch : ModulePatch
+internal class CharacteristicsPatch : ModulePatch
 {
-    // Both headset subclasses call Equipment directly. Their native constructor is shared with ArmBand.
     protected override MethodBase? GetTargetMethod() =>
-        typeof(Equipment).GetConstructor([typeof(string), typeof(EquipmentTemplate)]);
+        typeof(CharacteristicsPanel).GetMethod(nameof(CharacteristicsPanel.Show), [typeof(Item), typeof(Item)]);
 
-    [PatchPostfix]
-    private static void PatchPostfix(Equipment __instance) =>
-        __instance.TryCast<Headphones>()?.AddExtraAttributes();
+    [PatchPrefix]
+    private static void PatchPrefix(Item? item, Item? compareItem)
+    {
+        ArmorAttributes.EnsureAdded(item);
+        ArmorAttributes.EnsureAdded(compareItem);
+    }
 }

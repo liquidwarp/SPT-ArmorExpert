@@ -89,12 +89,11 @@ public sealed class ClientCompatibilityTests
         "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
     [TestCase("FittedArmorTooltipPatch", typeof(string), "EFT.InventoryLogic.ArmorPlatesFormatter", "FormatArmorPlateTooltip",
         "EFT.InventoryLogic.ArmorPlate", "ArmorSlot", "System.String")]
-    [TestCase("ArmorComponentPatch", typeof(void), "EFT.InventoryLogic.ArmorComponent", ".ctor",
-        "EFT.InventoryLogic.Item", "EFT.InventoryLogic.IArmorComponentTemplate", "EFT.InventoryLogic.RepairableComponent", "EFT.InventoryLogic.BuffComponent")]
-    [TestCase("ArmoredEquipmentPatch", typeof(void), "EFT.InventoryLogic.ArmoredEquipment", ".ctor",
-        "System.String", "EFT.InventoryLogic.ArmoredEquipmentTemplate")]
-    [TestCase("HeadphonesPatch", typeof(void), "EFT.InventoryLogic.Equipment", ".ctor",
-        "System.String", "EFT.InventoryLogic.EquipmentTemplate")]
+    [TestCase("InspectAttributesPatch", typeof(void), "EFT.UI.ItemSpecificationPanel", "RecreateAttributeBars")]
+    [TestCase("CompareAttributesPatch", typeof(void), "EFT.UI.ItemSpecificationPanel", "SyncCompareAttributes",
+        "EFT.InventoryLogic.Item")]
+    [TestCase("CharacteristicsPatch", typeof(void), "EFT.UI.CharacteristicsPanel", "Show",
+        "EFT.InventoryLogic.Item", "EFT.InventoryLogic.Item")]
     public void PatchResolvesInstalledSignature(string patchName, Type returnType, string declaringType, string methodName, params string[] parameters)
     {
         Type patch = RequiredType(PluginAssembly, $"Liquidwarp.ArmorExpert.{patchName}");
