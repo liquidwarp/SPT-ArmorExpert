@@ -149,4 +149,11 @@ public sealed class ArmorStatTests
     {
         Assert.That(Tone.DescribeBands([(f1, db1), (f2, db2), (f3, db3)]), Is.EqualTo(expected));
     }
+
+    [Test]
+    public void TiedRangesKeepMixerOrderAndSkipDuplicates()
+    {
+        Assert.That(Tone.DescribeBands([(3000, 2), (200, 2), (300, 2), (6000, 2), (800, 2)]),
+            Is.EqualTo("Upper-mid/low/treble/mid boost"));
+    }
 }

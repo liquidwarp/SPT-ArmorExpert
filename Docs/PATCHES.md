@@ -1,8 +1,6 @@
 # Harmony patch inventory
 
-ArmorExpert patches **5 EFT client targets** on SPT 5.0 (EFT 48982). Reading boxed attribute IDs requires `TryUnbox<EItemAttributeId>`, available in Il2CppInterop 1.6.25 and 1.6.26. BE `c8ab681` ships 1.6.19 and lacks this method. On load, SPT’s `PatchManager.EnablePatches()` discovers all five `ModulePatch` classes. [Client registration](../Plugin.cs)
-
-Before enabling patches, ArmorExpert registers the 11 [custom attribute IDs](../ArmorExpert.cs) on IL2CPP’s `EItemAttributeId` with the prefix `ArmorExpert_`. For example, `ArmorExpert_Deflection` maps to `-7609`. Inspection labels and icons still use the existing display names and sprite mappings.
+[ArmorExpert](../Plugin.cs) registers 11 [custom attribute IDs](../ArmorExpert.cs) on IL2CPP’s `EItemAttributeId`, then enables **5 client patches** on EFT 48982. The names use the `ArmorExpert_` prefix, for example `ArmorExpert_Deflection` (`-7609`).
 
 ## Armor inspection and insert tooltips
 
@@ -16,20 +14,22 @@ Hover a locked built-in insert in the carrier’s inspection window to see its e
 | `CompareAttributesPatch` | `ItemSpecificationPanel.SyncCompareAttributes(Item)` | Prefix | Prepares the comparison item before EFT matches rows. [Source](../AttributePatches.cs) |
 | `CharacteristicsPatch` | `CharacteristicsPanel.Show(Item, Item)` | Prefix | Prepares both items for the separate characteristics panel. [Source](../AttributePatches.cs) |
 | `FittedArmorTooltipPatch` | `ArmorPlatesFormatter.FormatArmorPlateTooltip(ArmorPlate, ArmorSlot, string)` | Postfix | Adds the stomach coverage note when applicable and appends enabled stats for locked built-in inserts. [Source](../AttributePatches.cs) |
-| `CompactCharacteristicPanelPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Maps a recognized custom attribute ID to an existing EFT sprite before the panel looks it up. Checking the boxed enum here avoids reboxing it in an icon-getter detour. [Source](../AttributePatches.cs) |
+| `CompactCharacteristicPanelPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Reads the boxed ID with `TryUnbox<EItemAttributeId>` and maps custom attributes to existing EFT sprites. [Source](../AttributePatches.cs) |
 
 ## Headgear and headsets
 
 Headwear and face covers with armor or an armor slot receive a sound reduction row, as does other armored equipment with nonzero reduction. The readout uses the strongest reduction from the item or its attachments. Headsets show self-noise, ambient noise, gunshot compression, distortion and tone. [Eligibility and readout](../ArmorStats.cs) · [Headset attributes](../ArmorExpert.cs)
 
+## Row lifetime
+
+- Armor and headgear rows share one `Il2CppSystem.WeakReference` per group. Native items own the callbacks. Capturing the owner directly would keep it alive. The callbacks can read current durability and attachments even after the original managed wrapper is collected. [Attribute callbacks](../ArmorExpert.cs)
+- Each headset gets five rows. Headsets sharing a template wrapper reuse its [managed callbacks](../HeadsetReadouts.cs) through a weak table. The rows own the converted delegates and read current template values.
+- Each rebuild checks the native list for the first row in each group. Rows using the same setting reuse the boxed ID and display delegates.
+
 ## Verification
 
-Each item gets its own rows on first inspection or comparison. Subsequent panel rebuilds check the native attribute list for each group's first row to avoid duplicates. Rows with the same setting reuse the boxed ID and native display delegates. With two pieces of armor already loaded, toggle a stat in F12 and reopen both inspection panels. Check that each stat appears at most once, visibility changes on both and the values still reflect each item's durability.
+Run `./build.ps1 -Test` for [patch binding](../Tests/ClientCompatibilityTests.cs), ID conflicts, [native calculations](../Tests/GameCalculationTests.cs) and [headset values and allocations](../Tests/HeadsetReadoutTests.cs).
 
-Armor and headgear each share one `Il2CppSystem.WeakReference` across their live readouts. The native item owns the attribute callbacks, so capturing the item or component directly would keep it alive through the managed delegate. A weak reference to the native object also lets the callbacks read current durability and attachments after the original managed wrapper has been collected. Headset readouts use the template alone. [Attribute callbacks](../ArmorExpert.cs)
-
-In game, damage or repair the armor and change a helmet attachment. Verify that the same attributes reflect the new values. Repeat with the readouts disabled.
-
-The offline tests check for duplicate IDs and conflicts with the installed enum. For a runtime check, load ArmorExpert and MunitionsExpert in both orders. Use `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())` to verify that all stock entries and both sets of custom names survive. The generated managed enum only contains the stock entries.
-
-Run `./build.ps1 -Test` from the checkout root. The binding tests resolve all five targets against the installed interop DLL and check their native method-pointer fields, signatures and hook arguments, including `__instance` and the tooltip’s `ref string __result`. Separate tests check the armor calculations against the installed native game code. [Build script](../build.ps1) · [Binding tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)
+1. Toggle a stat in F12 and reopen two loaded armor items. Check that each enabled row appears once and reflects damage, repairs and helmet attachments. Repeat with readouts disabled.
+2. Compare two copies of one headset, then a different model. Changing one comparison should leave the other item’s values intact.
+3. Load ArmorExpert and MunitionsExpert in both orders. Check stock and custom names with `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())`. The managed enum contains only stock entries.

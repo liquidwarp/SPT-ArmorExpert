@@ -9,6 +9,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\ArmorExpert.csproj" />
+        <Compile Include="..\HeadsetReadouts.cs" />
         <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.Core.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\interop\Assembly-CSharp.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\interop\Il2Cppmscorlib.dll" Private="false" />

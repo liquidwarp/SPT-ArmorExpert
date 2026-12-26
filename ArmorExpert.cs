@@ -170,9 +170,11 @@ internal static class ArmorAttributes
         if (!pending.Any) return;
 
         // The native rows survive replacement of the managed wrapper.
-        foreach (var attribute in item.Attributes)
+        var attributes = item.Attributes;
+        int count = attributes.Count;
+        for (int i = 0; i < count; i++)
         {
-            if (attribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id)) continue;
+            if (attributes[i]?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id)) continue;
             pending.Observe((EArmorExtraAttributeId)id);
             if (!pending.Any) return;
         }
@@ -239,32 +241,24 @@ internal static class ArmorAttributes
     private static void AddExtraAttributes(Headphones headphones)
     {
         var settings = Settings.Current;
-        HeadphonesTemplate template = headphones.Template;
+        var values = HeadsetReadouts.For(headphones.Template);
+        var attributes = headphones.Attributes;
 
-        headphones.Attributes.Add(Create(settings.SelfNoise, EArmorExtraAttributeId.SelfNoise, "Self noise",
-            () => Format.Decibels(template.ClientPlayerCompressorSendLevel),
-            @base: () => template.ClientPlayerCompressorSendLevel,
+        attributes.Add(Create(settings.SelfNoise, EArmorExtraAttributeId.SelfNoise, "Self noise",
+            values.SelfNoiseText, values.SelfNoise,
             tooltip: () => Tooltips.SelfNoise,
             lessIsGood: true));
 
-        headphones.Attributes.Add(Create(settings.AmbientNoise, EArmorExtraAttributeId.AmbientNoise, "Ambient noise",
-            () => Format.Decibels(template.AmbientCompressorSendLevel),
-            @base: () => template.AmbientCompressorSendLevel,
-            tooltip: () => $"Ambient compressor send. Rain has a separate value of {Format.Decibels(template.PrecipitationVolume)}.",
-            lessIsGood: true));
+        attributes.Add(Create(settings.AmbientNoise, EArmorExtraAttributeId.AmbientNoise, "Ambient noise",
+            values.AmbientNoiseText, values.AmbientNoise, values.AmbientNoiseTooltip, lessIsGood: true));
 
-        headphones.Attributes.Add(Create(settings.GunshotCompression, EArmorExtraAttributeId.GunshotCompression, "Gunshot compression",
-            () => $"{template.GunsCompressorAttack:0.#} / {template.GunsCompressorRelease:0.#} ms",
-            tooltip: () => "Attack / release. Shorter attack turns loud shots down faster. Shorter release restores volume sooner."
-                + $"\nThreshold {Format.Decibels(template.GunsCompressorThreshold)} · Gain {Format.Decibels(template.GunsCompressorGain)}"));
+        attributes.Add(Create(settings.GunshotCompression, EArmorExtraAttributeId.GunshotCompression, "Gunshot compression",
+            values.Compression, tooltip: values.CompressionTooltip));
 
-        headphones.Attributes.Add(Create(settings.Distortion, EArmorExtraAttributeId.Distortion, "Distortion",
-            () => Format.Percent(template.Distortion),
-            @base: () => template.Distortion,
-            lessIsGood: true));
+        attributes.Add(Create(settings.Distortion, EArmorExtraAttributeId.Distortion, "Distortion",
+            values.DistortionText, values.Distortion, lessIsGood: true));
 
-        headphones.Attributes.Add(Create(settings.Tone, EArmorExtraAttributeId.Tone, "Tone",
-            () => Tone.Summary(template),
-            tooltip: () => Tone.Details(template)));
+        attributes.Add(Create(settings.Tone, EArmorExtraAttributeId.Tone, "Tone",
+            values.ToneText, tooltip: values.ToneTooltip));
     }
 }

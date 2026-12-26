@@ -4,6 +4,7 @@ using EFT.ActiveHeadphones;
 using EFT.InventoryLogic;
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Liquidwarp.ArmorExpert;
@@ -14,12 +15,9 @@ internal static class Tone
     private const float CutThreshold = -2f; // dB
     private const float MinGain = 1e-5f; // -100 dB
 
-    private static (float Frequency, float Decibels)[] Bands(HeadphonesTemplate template)
-    {
-        // The mixer's EQ gains are linear multipliers.
-        static (float, float) Read(EQBand band) => (band.Frequency, 20f * Mathf.Log10(Mathf.Max(band.Gain, MinGain)));
-        return [Read(template.GetEQBand1()), Read(template.GetEQBand2()), Read(template.GetEQBand3())];
-    }
+    // The mixer's EQ gains are linear multipliers.
+    private static (float Frequency, float Decibels) Read(EQBand band) =>
+        (band.Frequency, 20f * Mathf.Log10(Mathf.Max(band.Gain, MinGain)));
 
     private static string Range(float frequency) => frequency switch
     {
@@ -30,7 +28,8 @@ internal static class Tone
     };
 
     // Named after the strongest cut if any, else the strongest boost.
-    public static string Summary(HeadphonesTemplate template) => DescribeBands(Bands(template));
+    public static string Summary(HeadphonesTemplate template) =>
+        DescribeBands([Read(template.GetEQBand1()), Read(template.GetEQBand2()), Read(template.GetEQBand3())]);
 
     internal static string DescribeBands(ReadOnlySpan<(float Frequency, float Decibels)> bands)
     {
@@ -46,24 +45,36 @@ internal static class Tone
         if (!cut && peak < FlatThreshold)
             return "Flat";
 
-        var ranges = new List<string>();
+        // There are only four distinct range names. Keep ties in the mixer's order.
+        Span<string?> ranges = [null, null, null, null];
+        int count = 0;
         foreach (var band in bands)
         {
             string range = Range(band.Frequency);
-            if (Math.Abs(band.Decibels - peak) < 0.05f && !ranges.Contains(range))
-                ranges.Add(range);
+            if (Math.Abs(band.Decibels - peak) < 0.05f && !ranges[..count].Contains(range))
+                ranges[count++] = range;
         }
 
-        string joined = string.Join("/", ranges);
-        return char.ToUpper(joined[0]) + joined.Substring(1) + (cut ? " cut" : " boost");
+        var first = ranges[0]!;
+        var text = new DefaultInterpolatedStringHandler(0, count);
+        text.AppendFormatted(char.ToUpper(first[0]));
+        text.AppendFormatted(first.AsSpan(1));
+        for (int i = 1; i < count; i++)
+        {
+            text.AppendLiteral("/");
+            text.AppendLiteral(ranges[i]!);
+        }
+        text.AppendLiteral(cut ? " cut" : " boost");
+        return text.ToStringAndClear();
     }
 
     public static string Details(HeadphonesTemplate template)
     {
-        var lines = new List<string> { $"Bass cut below {Format.Frequency(template.HighpassFreq)}" };
-        foreach (var band in Bands(template))
-            lines.Add($"{Format.Frequency(band.Frequency)}: {band.Decibels:+0.0;-0.0;0.0} dB");
-        return string.Join("\n", lines);
+        static string Line((float Frequency, float Decibels) band) =>
+            $"{Format.Frequency(band.Frequency)}: {band.Decibels:+0.0;-0.0;0.0} dB";
+
+        return $"Bass cut below {Format.Frequency(template.HighpassFreq)}\n" +
+               $"{Line(Read(template.GetEQBand1()))}\n{Line(Read(template.GetEQBand2()))}\n{Line(Read(template.GetEQBand3()))}";
     }
 }
 
@@ -187,9 +198,10 @@ internal static class Hearing
 
     private static bool HasArmorSlot(ArmoredEquipment equipment)
     {
-        foreach (Slot slot in equipment.Slots)
+        var slots = equipment.Slots;
+        for (int i = 0; i < slots.Length; i++)
         {
-            if (slot.TryCast<ArmorSlot>() != null)
+            if (slots[i].TryCast<ArmorSlot>() != null)
                 return true;
         }
         return false;
@@ -272,12 +284,12 @@ internal static class Durability
 internal static class Format
 {
     public static string Percent(float fraction, bool sign = true) =>
-        (fraction * 100f).ToString("0.#") + (sign ? "%" : "");
+        $"{fraction * 100f:0.#}{(sign ? "%" : "")}";
 
-    public static string Angle(float degrees) => degrees.ToString("0.#") + "°";
+    public static string Angle(float degrees) => $"{degrees:0.#}°";
 
-    public static string Decibels(float decibels) => decibels.ToString("0.#") + " dB";
+    public static string Decibels(float decibels) => $"{decibels:0.#} dB";
 
     public static string Frequency(float hertz) =>
-        hertz < 1000f ? hertz.ToString("0") + " Hz" : (hertz / 1000f).ToString("0.#") + " kHz";
+        hertz < 1000f ? $"{hertz:0} Hz" : $"{hertz / 1000f:0.#} kHz";
 }
