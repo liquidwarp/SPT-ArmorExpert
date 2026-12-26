@@ -13,7 +13,7 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         Settings.Init(Config);
-        EnumInjector.InjectEnumValues<EItemAttributeId>(ArmorAttributes.GetEnumValues());
+        EnumInjector.InjectEnumValues<EItemAttributeId>(ArmorAttributeIds.GetEnumValues());
         new PatchManager(this, autoPatch: true).EnablePatches();
     }
 }

@@ -5,7 +5,7 @@ using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.ArmorExpert;
 
-internal class CompactCharacteristicPanelPatch : ModulePatch
+internal sealed class ArmorIconPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
         typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance,
@@ -18,7 +18,7 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
         if (itemAttribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id))
             return;
 
-        var iconId = ArmorAttributes.GetIconId((EArmorExtraAttributeId)id);
+        var iconId = ArmorAttributeIds.GetIconId(id);
         if (iconId == EItemAttributeId.Undefined)
             return;
 
@@ -28,7 +28,7 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
     }
 }
 
-internal class FittedArmorTooltipPatch : ModulePatch
+internal sealed class FittedArmorTooltipPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
         typeof(ArmorPlatesFormatter).GetMethod(nameof(ArmorPlatesFormatter.FormatArmorPlateTooltip),
@@ -57,7 +57,7 @@ internal class FittedArmorTooltipPatch : ModulePatch
 }
 
 // The compact panel receives individual rows after EFT has already filtered the list.
-internal class InspectAttributesPatch : ModulePatch
+internal sealed class ArmorInspectPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
         typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.RecreateAttributeBars), []);
@@ -67,7 +67,7 @@ internal class InspectAttributesPatch : ModulePatch
         ArmorAttributes.EnsureAdded(__instance._item);
 }
 
-internal class CompareAttributesPatch : ModulePatch
+internal sealed class ArmorComparePatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
         typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.SyncCompareAttributes), [typeof(Item)]);
@@ -77,7 +77,7 @@ internal class CompareAttributesPatch : ModulePatch
         ArmorAttributes.EnsureAdded(compareItem);
 }
 
-internal class CharacteristicsPatch : ModulePatch
+internal sealed class ArmorCharacteristicsPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
         typeof(CharacteristicsPanel).GetMethod(nameof(CharacteristicsPanel.Show), [typeof(Item), typeof(Item)]);

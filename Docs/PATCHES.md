@@ -1,6 +1,8 @@
 # Harmony patch inventory
 
-[ArmorExpert](../Plugin.cs) registers 11 [custom attribute IDs](../ArmorExpert.cs) on IL2CPP’s `EItemAttributeId`, then enables **5 client patches** on EFT 48982. The names use the `ArmorExpert_` prefix, for example `ArmorExpert_Deflection` (`-7609`).
+[ArmorExpert](../Plugin.cs) registers 11 [custom attribute IDs](../ArmorExpert.cs) on IL2CPP’s `EItemAttributeId`, then enables **5 client patches** on EFT 48982. The IDs run from `ArmorExpert_Tone` (`-7600`) through `ArmorExpert_GunshotCompression` (`-7610`).
+
+Integrations that use numeric IDs should use `-7601` for `ArmorExpert_Distortion` and `-7602` for `ArmorExpert_AmbientNoise` after restarting with this build. Earlier versions used positive values for these two stats. Their registered names and configuration keys are unchanged.
 
 ## Armor inspection and insert tooltips
 
@@ -10,11 +12,11 @@ Hover a locked built-in insert in the carrier’s inspection window to see its e
 
 | Patch | Target | Hook | Feature |
 | --- | --- | --- | --- |
-| `InspectAttributesPatch` | `ItemSpecificationPanel.RecreateAttributeBars()` | Prefix | Prepares the inspected item’s armor, hearing or headset rows. Armor gains deflection, penetration thresholds, blunt throughput and effective durability. Removable plates also receive a soft-armor blunt reduction attribute. [Source](../AttributePatches.cs) |
-| `CompareAttributesPatch` | `ItemSpecificationPanel.SyncCompareAttributes(Item)` | Prefix | Prepares the comparison item before EFT matches rows. [Source](../AttributePatches.cs) |
-| `CharacteristicsPatch` | `CharacteristicsPanel.Show(Item, Item)` | Prefix | Prepares both items for the separate characteristics panel. [Source](../AttributePatches.cs) |
+| `ArmorInspectPatch` | `ItemSpecificationPanel.RecreateAttributeBars()` | Prefix | Prepares the inspected item’s armor, hearing or headset rows. Armor gains deflection, penetration thresholds, blunt throughput and effective durability. Removable plates also receive a soft-armor blunt reduction attribute. [Source](../AttributePatches.cs) |
+| `ArmorComparePatch` | `ItemSpecificationPanel.SyncCompareAttributes(Item)` | Prefix | Prepares the comparison item before EFT matches rows. [Source](../AttributePatches.cs) |
+| `ArmorCharacteristicsPatch` | `CharacteristicsPanel.Show(Item, Item)` | Prefix | Prepares both items for the separate characteristics panel. [Source](../AttributePatches.cs) |
 | `FittedArmorTooltipPatch` | `ArmorPlatesFormatter.FormatArmorPlateTooltip(ArmorPlate, ArmorSlot, string)` | Postfix | Adds the stomach coverage note when applicable and appends enabled stats for locked built-in inserts. [Source](../AttributePatches.cs) |
-| `CompactCharacteristicPanelPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Reads the boxed ID with `TryUnbox<EItemAttributeId>` and maps custom attributes to existing EFT sprites. [Source](../AttributePatches.cs) |
+| `ArmorIconPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Reads the boxed ID with `TryUnbox<EItemAttributeId>` and maps [custom attribute IDs](../ArmorExpert.cs) to existing EFT sprites. [Source](../AttributePatches.cs) |
 
 ## Headgear and headsets
 
@@ -22,13 +24,13 @@ Headwear and face covers with armor or an armor slot receive a sound reduction r
 
 ## Row lifetime
 
-- Armor and headgear rows share one `Il2CppSystem.WeakReference` per group. Native items own the callbacks. Capturing the owner directly would keep it alive. The callbacks can read current durability and attachments even after the original managed wrapper is collected. [Attribute callbacks](../ArmorExpert.cs)
+- Armor rows added together share one `Il2CppSystem.WeakReference` to the armor component. Sound reduction uses a weak reference to the equipment. Native items own the callbacks. Capturing the owner directly would keep it alive. The callbacks can read current durability and attachments even after the original managed wrapper is collected. [Attribute callbacks](../ArmorExpert.cs)
 - Each headset gets five rows. Headsets sharing a template wrapper reuse its [managed callbacks](../HeadsetReadouts.cs) through a weak table. The rows own the converted delegates and read current template values.
-- Each rebuild checks the native list for the first row in each group. Rows using the same setting reuse the boxed ID and display delegates.
+- Inspection and comparison check one marker per group in the native list. Deflection marks armor, SoundReduction marks hearing and SelfNoise marks headset stats. A hidden marker still counts. Each group is added independently so an existing armor group still allows a hearing row. The Unity UI thread creates one display per setting on first use. Rows reuse its boxed ID and display delegates.
 
 ## Verification
 
-Run `./build.ps1 -Test` for [patch binding](../Tests/ClientCompatibilityTests.cs), ID conflicts, [native calculations](../Tests/GameCalculationTests.cs) and [headset values and allocations](../Tests/HeadsetReadoutTests.cs).
+Run `./build.ps1 -Test` for [patch discovery, binding, ID conflicts and repeated inspections](../Tests/ClientCompatibilityTests.cs), [native calculations](../Tests/GameCalculationTests.cs) and [headset values and allocations](../Tests/HeadsetReadoutTests.cs). The tests compare SPT’s discovered patches with the five expected UI targets and verify hook attributes, signatures, native pointers and inlining metadata.
 
 1. Toggle a stat in F12 and reopen two loaded armor items. Check that each enabled row appears once and reflects damage, repairs and helmet attachments. Repeat with readouts disabled.
 2. Compare two copies of one headset, then a different model. Changing one comparison should leave the other item’s values intact.

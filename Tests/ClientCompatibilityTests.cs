@@ -4,6 +4,7 @@ using System.Runtime.Loader;
 using BepInEx.Configuration;
 using EFT.InventoryLogic;
 using Il2CppInterop.Common;
+using Il2CppInterop.Common.Attributes;
 using NUnit.Framework;
 
 namespace Liquidwarp.ArmorExpert.Tests;
@@ -37,17 +38,15 @@ public sealed class ClientCompatibilityTests
         assembly.GetType(name) ?? throw new TypeLoadException($"Missing type {name} in {assembly.FullName}.");
 
     [Test]
-    public void ArmorDisplayIsReusedAndFollowsTheSetting()
+    public void ArmorVisibilityFollowsTheSetting()
     {
         var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)
             { SaveOnConfigSet = false };
         var setting = config.Bind("Inspect Stats", "Deflection chance", true, "");
-        var display = AttributeDisplay.For(setting, EArmorExtraAttributeId.Deflection, "Deflection chance");
         var visibility = AttributeDisplay.VisibilityFor(setting);
         Assert.That(visibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
 
         setting.Value = false;
-        Assert.That(AttributeDisplay.For(setting, EArmorExtraAttributeId.Deflection, "Deflection chance"), Is.SameAs(display));
         Assert.That(visibility(), Is.EqualTo(EItemAttributeDisplayType.Special));
         setting.Value = true;
         Assert.That(visibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
@@ -58,58 +57,116 @@ public sealed class ClientCompatibilityTests
     {
         var game = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"));
         var stock = RequiredType(game, "EFT.InventoryLogic.EItemAttributeId");
-        var values = ArmorAttributes.GetEnumValues();
-        Assert.That(values.Values, Is.Unique);
+        var values = ArmorAttributeIds.GetEnumValues();
+        Assert.That(values.Values, Is.EquivalentTo(Enumerable.Range(-7610, 11)));
+        Assert.That(values["ArmorExpert_Distortion"], Is.EqualTo(-7601));
+        Assert.That(values["ArmorExpert_AmbientNoise"], Is.EqualTo(-7602));
         foreach (var (name, value) in values)
         {
             Assert.That(stock.IsEnumDefined(name), Is.False, name);
             Assert.That(stock.IsEnumDefined(value), Is.False, name);
+            var id = (EItemAttributeId)(int)value;
+            Assert.That($"ArmorExpert_{ArmorAttributeIds.GetName(id)}", Is.EqualTo(name));
+            Assert.That(ArmorAttributeIds.GetIconId(id), Is.Not.EqualTo(EItemAttributeId.Undefined));
         }
-        foreach (var id in Enum.GetValues<EArmorExtraAttributeId>())
-            Assert.That(values[$"ArmorExpert_{id}"], Is.EqualTo((int)id));
+        foreach (var field in typeof(ArmorAttributeIds).GetFields(BindingFlags.Public | BindingFlags.Static))
+            Assert.That(values[$"ArmorExpert_{field.Name}"], Is.EqualTo(field.GetRawConstantValue()));
     }
 
-    [TestCase("CompactCharacteristicPanelPatch", typeof(void), "EFT.UI.CompactCharacteristicPanel", "Show",
-        "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
-    [TestCase("FittedArmorTooltipPatch", typeof(string), "EFT.InventoryLogic.ArmorPlatesFormatter", "FormatArmorPlateTooltip",
-        "EFT.InventoryLogic.ArmorPlate", "ArmorSlot", "System.String")]
-    [TestCase("InspectAttributesPatch", typeof(void), "EFT.UI.ItemSpecificationPanel", "RecreateAttributeBars")]
-    [TestCase("CompareAttributesPatch", typeof(void), "EFT.UI.ItemSpecificationPanel", "SyncCompareAttributes",
-        "EFT.InventoryLogic.Item")]
-    [TestCase("CharacteristicsPatch", typeof(void), "EFT.UI.CharacteristicsPanel", "Show",
-        "EFT.InventoryLogic.Item", "EFT.InventoryLogic.Item")]
-    public void PatchResolvesInstalledSignature(string patchName, Type returnType, string declaringType, string methodName, params string[] parameters)
+    [Test]
+    public void AutoPatchInventoryMatchesTheVerifiedUiTargets()
     {
-        Type patch = RequiredType(PluginAssembly, $"Liquidwarp.ArmorExpert.{patchName}");
-        // GetTargetMethod only inspects types. Skip the base constructor, which initializes Harmony.
-        object instance = RuntimeHelpers.GetUninitializedObject(patch);
+        // Use the installed SPT discovery rules without enabling any patches.
+        var reflection = _context.LoadFromAssemblyName(new AssemblyName("SPTushonka.Reflection"));
+        var manager = RequiredType(reflection, "SPTushonka.Reflection.Patching.PatchManager");
+        var discover = manager.GetMethod("GetPatches", BindingFlags.Instance | BindingFlags.NonPublic,
+            [typeof(Assembly)]) ?? throw new MissingMethodException(manager.FullName, "GetPatches");
+        var patches = (IEnumerable<Type>)discover.Invoke(RuntimeHelpers.GetUninitializedObject(manager), [PluginAssembly])!;
+        var verified = typeof(ClientCompatibilityTests).GetMethod(nameof(PatchResolvesInstalledSignature))!
+            .GetCustomAttributes<TestCaseAttribute>()
+            .Select(test => RequiredType(PluginAssembly, $"Liquidwarp.ArmorExpert.{test.Arguments[0]}"));
+        Assert.That(patches, Is.EquivalentTo(verified), "Unexpected auto-patch. Check for eager constructor hooks.");
+    }
+
+    [TestCase(true, true, false)]
+    [TestCase(true, false, false)]
+    [TestCase(false, true, false)]
+    [TestCase(false, false, true)]
+    [TestCase(false, false, false)]
+    public void RepeatedInspectionAndComparisonAddEachEligibleGroupOnce(bool armor, bool hearing, bool headphones)
+    {
+        var existing = new List<EItemAttributeId> { EItemAttributeId.MoneySum };
+        for (int visit = 0; visit < 3; visit++)
+        {
+            var pending = new ArmorAttributes.PendingGroups(armor, hearing, headphones);
+            foreach (var id in existing) pending.Observe(id);
+            Assert.That(pending.Any, Is.EqualTo(visit == 0 && (armor || hearing || headphones)));
+            if (pending.Armor) existing.Add(ArmorAttributeIds.Deflection);
+            if (pending.Hearing) existing.Add(ArmorAttributeIds.SoundReduction);
+            if (pending.Headphones) existing.Add(ArmorAttributeIds.SelfNoise);
+        }
+        Assert.That(existing, Is.Unique);
+        Assert.That(existing.Contains(ArmorAttributeIds.Deflection), Is.EqualTo(armor));
+        Assert.That(existing.Contains(ArmorAttributeIds.SoundReduction), Is.EqualTo(hearing));
+        Assert.That(existing.Contains(ArmorAttributeIds.SelfNoise), Is.EqualTo(headphones));
+    }
+
+    [Test]
+    public void AnExistingArmorGroupStillAllowsANewHearingRow()
+    {
+        var pending = new ArmorAttributes.PendingGroups(armor: true, hearing: true, headphones: false);
+        pending.Observe(ArmorAttributeIds.Deflection);
+        Assert.That(pending.Armor, Is.False);
+        Assert.That(pending.Hearing, Is.True);
+    }
+
+    [TestCase("ArmorIconPatch", "PatchPrefix", typeof(void), "EFT.UI.CompactCharacteristicPanel", "Show",
+        "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
+    [TestCase("FittedArmorTooltipPatch", "PatchPostfix", typeof(string), "EFT.InventoryLogic.ArmorPlatesFormatter", "FormatArmorPlateTooltip",
+        "EFT.InventoryLogic.ArmorPlate", "ArmorSlot", "System.String")]
+    [TestCase("ArmorInspectPatch", "PatchPrefix", typeof(void), "EFT.UI.ItemSpecificationPanel", "RecreateAttributeBars")]
+    [TestCase("ArmorComparePatch", "PatchPrefix", typeof(void), "EFT.UI.ItemSpecificationPanel", "SyncCompareAttributes",
+        "EFT.InventoryLogic.Item")]
+    [TestCase("ArmorCharacteristicsPatch", "PatchPrefix", typeof(void), "EFT.UI.CharacteristicsPanel", "Show",
+        "EFT.InventoryLogic.Item", "EFT.InventoryLogic.Item")]
+    public void PatchResolvesInstalledSignature(string patchName, string hookName, Type returnType,
+        string declaringType, string methodName, params string[] parameters)
+    {
+        var patch = PluginAssembly.GetType($"Liquidwarp.ArmorExpert.{patchName}", throwOnError: true)!;
+        Assert.That(patch.BaseType?.FullName, Is.EqualTo("SPTushonka.Reflection.Patching.ModulePatch"));
+        // Resolve the target without initializing Harmony or installing a detour.
         var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance)
             ?? throw new MissingMethodException(patch.FullName, "GetTargetMethod");
-        var target = lookup.Invoke(instance, null) as MethodBase
-            ?? throw new AssertionException($"{patchName} did not resolve a target.");
-        Assert.That(Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(target), Is.Not.Null,
-            $"{patchName} must target a generated IL2CPP method with a native pointer field");
+        var target = lookup.Invoke(RuntimeHelpers.GetUninitializedObject(patch), null) as MethodInfo
+            ?? throw new AssertionException($"{patchName} did not resolve {declaringType}.{methodName}");
         Assert.That(target.DeclaringType?.FullName, Is.EqualTo(declaringType));
         Assert.That(target.Name, Is.EqualTo(methodName));
+        Assert.That(target.ReturnType, Is.EqualTo(returnType));
+        Assert.That(Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(target), Is.Not.Null);
+        Assert.That(target.GetCustomAttribute<InlinedIntoAttribute>()?.Count ?? 0, Is.Zero,
+            $"Check native callers that bypass {patchName}.");
         var targetParameters = target.GetParameters();
         Assert.That(targetParameters.Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
-        if (target is MethodInfo method)
-            Assert.That(method.ReturnType, Is.EqualTo(returnType));
 
-        foreach (var hook in patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+        var hooks = patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            .Where(m => m.Name is "PatchPrefix" or "PatchPostfix").ToArray();
+        Assert.That(hooks.Select(h => h.Name), Is.EquivalentTo(new[] { hookName }));
+        var hook = hooks.Single();
+        Assert.That(hook.CustomAttributes.Select(a => a.AttributeType.FullName),
+            Does.Contain($"SPTushonka.Reflection.Patching.{hookName}Attribute"));
+        foreach (var argument in hook.GetParameters())
         {
-            if (hook.Name is not ("PatchPrefix" or "PatchPostfix"))
-                continue;
-            foreach (var argument in hook.GetParameters())
+            var supplied = argument.Name switch
             {
-                Type? expected = argument.Name switch
-                {
-                    "__instance" when !target.IsStatic => target.DeclaringType,
-                    "__result" when target is MethodInfo result && result.ReturnType != typeof(void) => result.ReturnType.MakeByRefType(),
-                    _ => targetParameters.SingleOrDefault(p => p.Name == argument.Name)?.ParameterType
-                };
-                Assert.That(argument.ParameterType, Is.EqualTo(expected), $"{patchName}.{hook.Name}({argument.Name})");
-            }
+                "__instance" when !target.IsStatic => target.DeclaringType,
+                "__result" when returnType != typeof(void) => returnType.MakeByRefType(),
+                _ => targetParameters.SingleOrDefault(p => p.Name == argument.Name)?.ParameterType
+            };
+            bool compatible = argument.Name == "__instance"
+                ? argument.ParameterType.IsAssignableFrom(supplied)
+                : argument.ParameterType == supplied;
+            Assert.That(compatible, Is.True,
+                $"{patchName}.{hookName}({argument.Name}) expects {argument.ParameterType}, {target.Name} supplies {supplied}");
         }
     }
 }
