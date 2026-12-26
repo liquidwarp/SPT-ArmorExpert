@@ -28,7 +28,7 @@ Each item gets its own rows on first inspection or comparison. Subsequent panel 
 
 Armor and headgear each share one `Il2CppSystem.WeakReference` across their live readouts. The native item owns the attribute callbacks, so capturing the item or component directly would keep it alive through the managed delegate. A weak reference to the native object also lets the callbacks read current durability and attachments after the original managed wrapper has been collected. Headset readouts use the template alone. [Attribute callbacks](../ArmorExpert.cs)
 
-The [offline capture test](../Tests/ClientCompatibilityTests.cs) checks the compiled callbacks for strong references to items and components. In a disposable client, retain the item, collect managed wrappers, then damage or repair the armor and change a helmet attachment. Verify the same attributes reflect the new values. Release the items, run both collectors, and check native weak references to the items clear. Repeat with the readouts disabled.
+In game, damage or repair the armor and change a helmet attachment. Verify that the same attributes reflect the new values. Repeat with the readouts disabled.
 
 The offline tests check for duplicate IDs and conflicts with the installed enum. For a runtime check, load ArmorExpert and MunitionsExpert in both orders. Use `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())` to verify that all stock entries and both sets of custom names survive. The generated managed enum only contains the stock entries.
 

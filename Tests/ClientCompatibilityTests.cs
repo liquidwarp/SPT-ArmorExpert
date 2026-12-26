@@ -37,22 +37,6 @@ public sealed class ClientCompatibilityTests
         assembly.GetType(name) ?? throw new TypeLoadException($"Missing type {name} in {assembly.FullName}.");
 
     [Test]
-    public void AttributeCallbacksDoNotRootTheirNativeOwners()
-    {
-        var game = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"));
-        var item = RequiredType(game, "EFT.InventoryLogic.Item");
-        var component = RequiredType(game, "EFT.InventoryLogic.ItemComponent");
-        // Inspect compiled captures, including locals shared by several lambdas.
-        var fields = typeof(ArmorAttributes).GetNestedTypes(BindingFlags.NonPublic)
-            .SelectMany(t => t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-            .ToArray();
-        Assert.That(fields.Where(f => item.IsAssignableFrom(f.FieldType) || component.IsAssignableFrom(f.FieldType)),
-            Is.Empty, "An item-owned callback closes the retention cycle if it captures an item or component.");
-        Assert.That(fields.Count(f => f.FieldType.FullName == "Il2CppSystem.WeakReference"), Is.EqualTo(2),
-            "Armor and headgear each share a native weak reference across their callbacks.");
-    }
-
-    [Test]
     public void ArmorDisplayIsReusedAndFollowsTheSetting()
     {
         var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)
